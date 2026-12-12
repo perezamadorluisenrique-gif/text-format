@@ -4,6 +4,10 @@ The release workflow uses the section named after the version being released
 as the release description, so every version needs one. `npm version <x.y.z>`
 renames the `Unreleased` heading below to that version.
 
+## 0.9.0
+
+- Optional, static Pro tip in the Tidy note dialog after a large cleanup. Turn it off with Show Pro tips.
+
 ## 0.8.0
 
 - Settings: the first plugin suggested under "More plugins" is now Book Studio (a link you open yourself; nothing is shown or requested otherwise).
