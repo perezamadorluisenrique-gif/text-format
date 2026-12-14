@@ -19,7 +19,7 @@ exception is **Tidy on paste**, which is off until you turn it on.
 
 ## Pro
 
-[Text Case Pro](https://perezamadorluisenrique-gif.github.io/pro/text-case/) is an optional paid companion (one-time payment, 14-day free trial): recipes (named chains of cleanups, case changes and your saved replacements) that clean a whole folder or the vault with a preview first and one undo, paste profiles for text from a PDF or an email, and find and replace across the vault. Everything described above stays free in this plugin, and this plugin never needs Pro.
+[Text Case Pro](https://perezamadorluisenrique-gif.github.io/pro/text-case/) is an optional paid companion (one-time payment, 14-day free trial): recipes (named chains of cleanups, case changes and your saved replacements) with their own commands and hotkeys, a report of what each step changed, paste profiles for text from a PDF or an email, and find and replace across the vault. Everything described above stays free in this plugin, and this plugin never needs Pro.
 
 **Pro tips (static, inside this plugin only).** Text Case and Cleanup shows one line of text about Text Case Pro in one place, its own **Tidy note** dialog (the one that lists what each step would change): only when the selection or note being tidied has 40 lines or more, or 3,000 characters or more, and at most once every 14 days. The text is fixed and ships with the plugin: nothing is loaded from the internet, nothing is counted or sent, and **Learn more** only opens the Pro page in your browser. **Don't show again** on the tip, or the **Show Pro tips** setting, turns it off for good. With **Confirm before tidying** off there is no dialog, so no tip.
 
@@ -158,6 +158,18 @@ extra blank lines (keep one)**.
 It does nothing inside code or front matter, leaves pastes that carry
 formatting (HTML, files) to Obsidian, never changes the clipboard, steps aside
 if another plugin already handled the paste, and is one undo step.
+
+### Tidy many notes
+
+The command **Tidy many notes…** runs the steps you chose for Tidy note over a folder or the whole vault:
+
+1. Pick a folder (or the whole vault) and press **Find changes**.
+2. Look at the list: each note opens to show the lines removed and added. Untick any note you want to skip.
+3. Press **Apply**. Notes edited since the scan are left alone.
+
+The front matter is kept byte for byte, and code, maths and tables are not touched, as in Tidy note. A note that already uses Windows line endings keeps them. Running it twice changes nothing more.
+
+**Undo:** the command **Undo the last "Tidy many notes"** puts back every note of the last batch, except one you edited afterwards. The text kept for undo is stored in `undo.json` inside this plugin's folder in your vault and never leaves your computer; a batch of more than about 40 million characters cannot be undone, so the window asks for a smaller folder first.
 
 ### Your own find-and-replace
 

@@ -4,6 +4,11 @@ The release workflow uses the section named after the version being released
 as the release description, so every version needs one. `npm version <x.y.z>`
 renames the `Unreleased` heading below to that version.
 
+## 0.10.0
+
+- New command "Tidy many notes…": runs your Tidy note steps over a folder or the whole vault, with a list of every line removed or added, a tick box per note, and one apply. Front matter, code, maths and tables stay as they are; a note edited after the scan is left alone.
+- New command "Undo the last \"Tidy many notes\"" puts the whole batch back, except notes you edited since.
+
 ## 0.9.0
 
 - Optional, static Pro tip in the Tidy note dialog after a large cleanup. Turn it off with Show Pro tips.

@@ -154,6 +154,28 @@ const ru: Messages = {
   'heading.menus': 'Меню',
   'setting.editorMenu.name': 'Показывать в меню редактора',
   'setting.editorMenu.desc': 'Добавляет «Регистр текста» и «Очистка» в контекстное меню редактора (на телефоне — в меню долгого нажатия, где каждый пункт открывает список).',
+
+  // Tidy many notes
+  'command.tidyMany': 'Tidy many notes…',
+  'command.undoTidyMany': 'Undo the last “Tidy many notes”',
+  'notice.batchDone': 'Text Case and Cleanup: tidied {count} notes.',
+  'notice.batchEdited': '{count} were edited since the scan and were left alone.',
+  'notice.undoNothing': 'Text Case and Cleanup: there is no batch to undo.',
+  'notice.undoDone': 'Text Case and Cleanup: restored {count} notes.',
+  'notice.undoKept': '{count} were edited since and were left as they are.',
+  'batch.title': 'Tidy many notes',
+  'batch.intro': 'Runs the steps you chose for Tidy note over a folder or the whole vault. Look at what would change, untick any note you want to skip, then apply. Code, maths, tables and front matter are never touched. You can undo the whole batch.',
+  'batch.scope': 'Where to look',
+  'batch.wholeVault': 'Whole vault',
+  'batch.find': 'Find changes',
+  'batch.scanning': 'Looking at your notes…',
+  'batch.progress': 'Looked at {done} of {total} notes…',
+  'batch.summary': '{notes} notes would change ({lines} lines). {total} notes looked at.',
+  'batch.more': '…and {count} more lines.',
+  'batch.blankLine': '(blank line)',
+  'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
+  'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
+  'batch.apply': 'Apply to {count} notes',
 };
 
 export default ru;

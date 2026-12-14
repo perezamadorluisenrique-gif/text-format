@@ -154,6 +154,28 @@ const ko: Messages = {
   'heading.menus': '메뉴',
   'setting.editorMenu.name': '편집기 메뉴에 표시',
   'setting.editorMenu.desc': '편집기의 오른쪽 클릭 메뉴에 "대소문자"와 "정리"를 추가합니다(모바일에서는 길게 누르기 메뉴에 추가되며, 각 항목은 목록을 엽니다).',
+
+  // Tidy many notes
+  'command.tidyMany': 'Tidy many notes…',
+  'command.undoTidyMany': 'Undo the last “Tidy many notes”',
+  'notice.batchDone': 'Text Case and Cleanup: tidied {count} notes.',
+  'notice.batchEdited': '{count} were edited since the scan and were left alone.',
+  'notice.undoNothing': 'Text Case and Cleanup: there is no batch to undo.',
+  'notice.undoDone': 'Text Case and Cleanup: restored {count} notes.',
+  'notice.undoKept': '{count} were edited since and were left as they are.',
+  'batch.title': 'Tidy many notes',
+  'batch.intro': 'Runs the steps you chose for Tidy note over a folder or the whole vault. Look at what would change, untick any note you want to skip, then apply. Code, maths, tables and front matter are never touched. You can undo the whole batch.',
+  'batch.scope': 'Where to look',
+  'batch.wholeVault': 'Whole vault',
+  'batch.find': 'Find changes',
+  'batch.scanning': 'Looking at your notes…',
+  'batch.progress': 'Looked at {done} of {total} notes…',
+  'batch.summary': '{notes} notes would change ({lines} lines). {total} notes looked at.',
+  'batch.more': '…and {count} more lines.',
+  'batch.blankLine': '(blank line)',
+  'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
+  'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
+  'batch.apply': 'Apply to {count} notes',
 };
 
 export default ko;
