@@ -154,6 +154,28 @@ const es: Messages = {
   'heading.menus': 'Menús',
   'setting.editorMenu.name': 'Mostrar en el menú del editor',
   'setting.editorMenu.desc': 'Añade «Mayúsculas y minúsculas» y «Limpieza» al menú del clic derecho del editor (en el móvil, al menú de pulsación larga, donde cada uno abre una lista).',
+
+  // Tidy many notes
+  'command.tidyMany': 'Limpiar muchas notas…',
+  'command.undoTidyMany': 'Deshacer el último «Limpiar muchas notas»',
+  'notice.batchDone': 'Text Case and Cleanup: {count} notas limpiadas.',
+  'notice.batchEdited': '{count} se editaron después del análisis y no se tocaron.',
+  'notice.undoNothing': 'Text Case and Cleanup: no hay ningún lote que deshacer.',
+  'notice.undoDone': 'Text Case and Cleanup: {count} notas restauradas.',
+  'notice.undoKept': '{count} se editaron después y se dejaron como están.',
+  'batch.title': 'Limpiar muchas notas',
+  'batch.intro': 'Ejecuta los pasos que elegiste para «Limpiar nota» sobre una carpeta o toda la bóveda. Mira qué cambiaría, desmarca las notas que no quieras y aplica. El código, las fórmulas, las tablas y el frontmatter nunca se tocan. Puedes deshacer todo el lote.',
+  'batch.scope': 'Dónde mirar',
+  'batch.wholeVault': 'Toda la bóveda',
+  'batch.find': 'Buscar cambios',
+  'batch.scanning': 'Revisando tus notas…',
+  'batch.progress': 'Revisadas {done} de {total} notas…',
+  'batch.summary': 'Cambiarían {notes} notas ({lines} líneas). {total} notas revisadas.',
+  'batch.more': '…y {count} líneas más.',
+  'batch.blankLine': '(línea en blanco)',
+  'batch.tooBig': 'Es demasiado texto para guardarlo y poder deshacer. Elige una carpeta más pequeña.',
+  'batch.undoHint': 'Se deshace con el comando «Deshacer el último Limpiar muchas notas».',
+  'batch.apply': 'Aplicar a {count} notas',
 };
 
 export default es;
