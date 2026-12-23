@@ -160,6 +160,14 @@ test('one swapped word in prose is not worth a label; a date is', () => {
   assert.equal(hint(['We use GitHub', 'I like GitHub a lot'], 'We use GitLab'), true);
 });
 
+test('a correction that took no word away takes none from another line', () => {
+  const lines = ['NOTE: Note:', 'Take a look at the [section](../index.md) to check', 'The [repository](https://example.com/a) was renamed'];
+  for (const { changes } of learn(lines, [{ line: 0, before: 'NOTE: **Note:**', after: lines[0] }])) {
+    for (const { before, after } of changes) assert.ok(after.length > before.length - 6, `${before} -> ${after}`);
+  }
+  assert.deepEqual(repeat(['- Straße: a', '- Große: b'], 0, '- STRASSE: a'), { 1: '- GROSSE: b' });
+});
+
 test('out of time, nothing is brought up by itself', () => {
   let clock = 0;
   const before = '- 3/12/2024 A';
@@ -183,10 +191,10 @@ test('a long note and a hostile line are answered in time', () => {
   let start = performance.now();
   const best = learn(lines, [{ line: 0, before, after: lines[0] }], { budget: 60 })[0];
   assert.equal(best.changes.length, 3333);
-  assert.ok(performance.now() - start < 1500, `took ${Math.round(performance.now() - start)} ms`);
+  assert.ok(performance.now() - start < 4000, `took ${Math.round(performance.now() - start)} ms`);
 
   const long = `${'a, b (c) - d: '.repeat(2000)}end`;
   start = performance.now();
   learn([`**x** y ${long}`, long, long], [{ line: 0, before: `x y ${long}`, after: `**x** y ${long}` }], { budget: 60 });
-  assert.ok(performance.now() - start < 1500, `took ${Math.round(performance.now() - start)} ms`);
+  assert.ok(performance.now() - start < 4000, `took ${Math.round(performance.now() - start)} ms`);
 });

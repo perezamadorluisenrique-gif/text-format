@@ -148,16 +148,13 @@
 
 .text-format-example-bar {
   padding: var(--size-4-2) var(--size-4-4);
+  /* Measured: the status bar, or the phone's toolbar, floats over the buttons. */
+  padding-bottom: calc(var(--size-4-2) + var(--text-format-covered, 0px));
   border-top: 1px solid var(--background-modifier-border);
   background-color: var(--background-secondary);
   color: var(--text-normal);
   font-family: var(--font-interface);
   font-size: var(--font-ui-small);
-}
-
-/* On a computer the status bar floats over the corner where Apply is. */
-body:not(.is-mobile) .text-format-example-bar {
-  padding-bottom: calc(var(--size-4-2) + 1.75rem);
 }
 
 .text-format-example-row {

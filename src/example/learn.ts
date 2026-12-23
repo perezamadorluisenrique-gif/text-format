@@ -924,6 +924,8 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
   if (examples.some((e) => note[e.line].kind !== home.kind)) return [];
 
   const done = new Set(examples.map((e) => e.line));
+  // A correction that took no word away never takes one from another line.
+  const keepsWords = !examples.some((e) => losesWords(e.before, e.after));
   const ordinals = new Map<number, number>();
   const counts = new Map<string, number>();
   note.forEach((line, i) => {
@@ -1017,7 +1019,9 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
     const changes: LineChange[] = [];
     let inGroup = 0;
     let stopped = false;
+    let destroys = false;
     note.forEach((line, i) => {
+      if (destroys) return;
       if (stopped || (i % 64 === 63 && now() > deadline + 200)) {
         stopped = true;
         return;
@@ -1025,12 +1029,13 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
       if (done.has(i) || !applies(rule, line, home)) return;
       const after = runRule(rule, original[i], line, ordinalOf(i));
       if (after === null) return;
+      if (keepsWords && losesWords(original[i], after)) destroys = true;
       changes.push({ line: i, before: original[i], after });
       if (line.group === home.group) inGroup++;
     });
     // Half a list is worse than none.
     if (stopped) break;
-    if (changes.length === 0) continue;
+    if (destroys || changes.length === 0) continue;
     const why: Evidence = {
       examples: examples.length, changes: changes.length, coverage: near.length === 0 ? 0 : inGroup / near.length, kind: home.kind,
       typed: candidate?.typed ?? 0, literal: candidate?.literal ?? false, anchored: candidate?.anchored ?? false,
@@ -1055,6 +1060,20 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
     });
   }
   return out;
+}
+
+/** Whether some letter of the line is gone. Digits do not count: 2024-03-02 has two that 3/2/2024 has not. */
+function losesWords(before: string, after: string): boolean {
+  // Through capitals first, so that ß and SS are the same.
+  const plain = (text: string): string => text.toUpperCase().toLowerCase();
+  const left = new Map<string, number>();
+  for (const char of plain(after)) left.set(char, (left.get(char) ?? 0) + 1);
+  for (const [letter] of plain(before).matchAll(/\p{L}/gu)) {
+    const count = left.get(letter) ?? 0;
+    if (count === 0) return true;
+    left.set(letter, count - 1);
+  }
+  return false;
 }
 
 function closest(list: number[], line: number, size: number): number[] {

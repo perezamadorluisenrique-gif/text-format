@@ -7,7 +7,7 @@
  */
 import { type EditorState, type Extension, Prec, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
 import {
-  Decoration, type DecorationSet, EditorView, type Panel, ViewPlugin, type ViewUpdate, WidgetType, keymap, showPanel,
+  Decoration, type DecorationSet, EditorView, type Panel, ViewPlugin, type ViewUpdate, WidgetType, showPanel,
 } from '@codemirror/view';
 
 import { t } from '../i18n.ts';
@@ -225,6 +225,34 @@ const glow = StateField.define<DecorationSet>({
 
 // --- The bar ---------------------------------------------------------------
 
+/** What Obsidian draws on top of the bottom of a note: on a computer, and on a phone with and without the keyboard. */
+const FLOATING = '.status-bar, .mobile-toolbar, .mobile-navbar';
+
+/**
+ * Keeps the buttons clear of whatever floats over the bottom of the window. It
+ * is measured, and measured again, because on a phone it moves with the keyboard.
+ */
+function keepClear(dom: HTMLElement): { mount: () => void; destroy: () => void } {
+  let timer = 0;
+  const measure = (): void => {
+    const bar = dom.getBoundingClientRect();
+    let covered = 0;
+    dom.doc.querySelectorAll(FLOATING).forEach((el) => {
+      const box = el.getBoundingClientRect();
+      if (box.height === 0 || box.right <= bar.left || box.left >= bar.right || box.bottom <= bar.top) return;
+      covered = Math.max(covered, bar.bottom - box.top);
+    });
+    dom.setCssProps({ '--text-format-covered': `${Math.max(0, Math.ceil(covered))}px` });
+  };
+  return {
+    mount: () => {
+      measure();
+      timer = window.setInterval(measure, 250);
+    },
+    destroy: () => window.clearInterval(timer),
+  };
+}
+
 /** Rows drawn in the list at most; the count above it is always the real one. */
 const MAX_ROWS = 200;
 
@@ -260,11 +288,30 @@ function bar(view: EditorView, options: ExampleOptions): Panel {
     list.empty();
     if (open) drawList(list, view, offer);
   };
+  // Not a keymap: the Vim mode takes Enter before any keymap sees it.
+  const keys = (evt: KeyboardEvent): void => {
+    if (evt.isComposing || evt.ctrlKey || evt.metaKey || evt.altKey || evt.shiftKey) return;
+    if (evt.key !== 'Enter' && evt.key !== 'Escape') return;
+    evt.preventDefault();
+    evt.stopPropagation();
+    if (evt.key === 'Enter') apply(view, options);
+    else close(view);
+  };
+  const clear = keepClear(dom);
+
   // Some changes cannot be seen in their place: a table drawn as a table, a folded section, the rest of a long note.
   open = hasUnseen(view);
   draw(view.state);
   return {
     dom, top: false,
+    mount: () => {
+      clear.mount();
+      view.scrollDOM.addEventListener('keydown', keys, true);
+    },
+    destroy: () => {
+      clear.destroy();
+      view.scrollDOM.removeEventListener('keydown', keys, true);
+    },
     update: (update) => {
       if (update.transactions.some((tr) => tr.effects.some((e) => e.is(setOffer)))) draw(update.state);
     },
@@ -348,11 +395,6 @@ export function repeatLastEdit(view: EditorView): boolean {
 }
 
 export function exampleExtension(options: ExampleOptions): Extension {
-  const during = (run: (view: EditorView) => void) => (view: EditorView): boolean => {
-    if (view.state.field(offerField)?.stage !== 'preview') return false;
-    run(view);
-    return true;
-  };
   return [
     settings.init(() => options),
     watchField,
@@ -365,10 +407,6 @@ export function exampleExtension(options: ExampleOptions): Extension {
       if (!offer) return null;
       return offer.stage === 'preview' ? openBar : inTable(state, offer) ? openLabel : null;
     }),
-    Prec.highest(keymap.of([
-      { key: 'Enter', run: during((view) => apply(view, options)) },
-      { key: 'Escape', run: during(close) },
-    ])),
   ];
 }
 
@@ -379,5 +417,5 @@ function openLabel(view: EditorView): Panel {
   const dom = createDiv({ cls: 'text-format-example-bar is-label' });
   const offer = view.state.field(offerField);
   if (offer) drawLabel(dom, view, offer.readings[0].changes.length, offer.key);
-  return { dom };
+  return { dom, ...keepClear(dom) };
 }
