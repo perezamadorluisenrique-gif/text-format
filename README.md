@@ -5,13 +5,17 @@
 [![CI](https://github.com/perezamadorluisenrique-gif/text-format/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/perezamadorluisenrique-gif/text-format/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/perezamadorluisenrique-gif/text-format)](LICENSE)
 
-Change the case of the text you have selected, and clean up prose that came
-out of a PDF, a scan or a web page.
+Correct one line and get the same fix on the others, change the case of the
+text you have selected, and clean up prose that came out of a PDF, a scan or a
+web page.
+
+![A date corrected by hand in one line of a list; a label offers the same fix on the other lines, the changes are previewed in place and applied](https://raw.githubusercontent.com/perezamadorluisenrique-gif/text-format/main/docs/repeat-an-edit.gif)
 
 Everything runs on the text in front of you. There is no network access, no
-telemetry, and nothing runs on its own: a command only ever touches the
-selection you give it, and each one is a single undo step. The one optional
-exception is **Tidy on paste**, which is off until you turn it on.
+telemetry and no AI, and no text of yours changes unless you ask: a command
+only touches the selection you give it, and each one is a single undo step.
+The one optional exception is **Tidy on paste**, which is off until you turn it
+on.
 
 ![Selecting a note and running Title case from the command palette](https://raw.githubusercontent.com/perezamadorluisenrique-gif/text-format/main/docs/title-case.gif)
 
@@ -36,6 +40,49 @@ To install it by hand instead:
 3. Reload Obsidian and turn the plugin on under Settings -> Community plugins.
 
 It needs Obsidian 1.0.0 or newer, and works on desktop and mobile alike.
+
+## Repeat an edit
+
+You correct one line of a list, and forty more need the same correction. There
+is no pattern to write: the line you corrected is the pattern.
+
+1. **Correct one line** as you always do. Turn `3/12/2024` into `2024-03-12`,
+   put a label in bold, make `Ana Ruiz: Madrid` into `Ruiz, Ana (Madrid)`.
+2. When other lines of the note look like they need the same, a small label
+   appears after yours: **Same fix on 12 more lines**. Ignore it, and it goes
+   away as you carry on.
+3. **Click it** to see every change where it would happen, the old text struck
+   through next to the new. Click a change to leave that line out.
+4. **Enter** (or **Apply**) makes them, **Escape** makes none. One undo takes
+   them all back.
+
+It works in lists, tasks, tables, headings, quotes, properties and plain lines.
+Some corrections it understands:
+
+| You change | into | and another line |
+| --- | --- | --- |
+| `3/12/2024 Rent` | `2024-03-12 Rent` | `11/9/2024 Dentist` → `2024-11-09 Dentist` |
+| `Ana Ruiz: Madrid` | `Ruiz, Ana (Madrid)` | `Bo Lee: Oslo` → `Lee, Bo (Oslo)` |
+| `Milk: 2 bottles` | `**Milk**: 2 bottles` | `Bread: 1 loaf` → `**Bread**: 1 loaf` |
+| `[Site](https://a.org)` | `Site` | `[Docs](https://b.org)` → `Docs` |
+| `$1,200.50` | `1200.50 USD` | `$89.00` → `89.00 USD` |
+
+**If the first guess is not what you meant**, correct a second line by hand and
+it learns from both, or use the ‹ › arrows when there is more than one way to
+read your edit. It is a guess from one example and it can be wrong, which is why
+it never changes anything before you have seen it.
+
+**The command** *Repeat my last edit on similar lines* does the same without
+waiting for the label, and also for the edits that are too common to deserve one
+(removing one link, say). To have no label at all, turn off
+**Offer to repeat an edit** in the settings: the command still works.
+
+What it leaves alone: fenced code, unless that is where you made the
+correction, table headers, and any line that is not of the same kind as yours.
+A date that can be read two ways, such as `3/4/2024`, is read the way your
+correction was. Changes that arrive from sync or another plugin are not
+corrections, and are never learned from. Everything is worked out on your
+device, from the note you have open.
 
 ## Commands
 
@@ -242,6 +289,7 @@ blocks are never removed, and one undo puts everything back.
 | Tidy on paste | Off | Runs the Tidy steps on plain text you paste |
 | Saved replacements | None | Your own find-and-replace commands, described above |
 | Keep image alt text | On | Leaves the description behind when an image becomes plain text |
+| Offer to repeat an edit | On | The small label after you correct a line that others resemble (see **Repeat an edit**) |
 | Show in the editor menu | On | Adds Text case and Cleanup to the editor's right-click (long-press) menu |
 | Show Pro tips | On | A one-line tip about Text Case Pro in the Tidy note dialog, after a large cleanup (see **Pro**). Off hides it for good |
 
@@ -282,9 +330,9 @@ npm test     # the logic, under plain Node
 npm run build
 ```
 
-The logic lives in `src/case.ts` and `src/cleanup.ts` and imports nothing from
-Obsidian, so it runs and is tested under plain Node. `main.ts` is the only file
-that talks to the editor, and it edits by range inside one
+The logic lives in `src/case.ts`, `src/cleanup.ts` and `src/example/` and imports nothing from
+Obsidian, so it runs and is tested under plain Node. `main.ts` and `src/example/editor.ts` are the only files
+that talk to the editor, and it edits by range inside one
 `editor.transaction`, so a command is one undo step and never replaces the
 document.
 

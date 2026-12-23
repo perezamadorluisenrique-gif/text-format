@@ -168,6 +168,12 @@ test('a correction that took no word away takes none from another line', () => {
   assert.deepEqual(repeat(['- Straße: a', '- Große: b'], 0, '- STRASSE: a'), { 1: '- GROSSE: b' });
 });
 
+test('no reading of a date is half copied and half typed', () => {
+  const lines = ['- 2024-03-12 a', '- 3/6/2024 b', '- 3/9/2024 c'];
+  const all = learn(lines, [{ line: 0, before: '- 3/12/2024 a', after: lines[0] }]);
+  assert.deepEqual(all.map((s) => s.changes.map((c) => c.after)), [['- 2024-03-06 b', '- 2024-03-09 c']]);
+});
+
 test('out of time, nothing is brought up by itself', () => {
   let clock = 0;
   const before = '- 3/12/2024 A';

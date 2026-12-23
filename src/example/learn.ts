@@ -259,7 +259,10 @@ function explain(
   // The year copied as text and the rest of the date read as a date: one or the other.
   const cutsValue = (copy: Piece, read: Piece): boolean => {
     if (copy.type !== 'copy' || read.type !== 'value') return false;
-    const value = values[read.value];
+    return cuts(copy, read.value);
+  };
+  const cuts = (copy: Piece & { type: 'copy' }, index: number): boolean => {
+    const value = values[index];
     const from = tokens[copy.a].from;
     const to = tokens[copy.b - 1].to;
     return from < value.to && to > value.from && !(from <= value.from && to >= value.to);
@@ -299,7 +302,10 @@ function explain(
     const key = state.pieces.map(pieceKey).join('\u0001');
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ ...state, cost: state.cost + oddity(state.pieces) });
+    // Half of a date copied and half typed: the month typed is the month that was there, written otherwise.
+    const halved = state.pieces.some((p) => p.type === 'typed' && /\d/.test(p.text)) &&
+      state.pieces.some((p) => p.type === 'copy' && values.some((_, i) => cuts(p, i)));
+    out.push({ ...state, cost: state.cost + oddity(state.pieces) + (halved ? 4 : 0) });
     if (out.length >= KEEP) break;
   }
   const least = Math.min(...out.map((e) => e.cost));
