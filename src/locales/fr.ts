@@ -176,6 +176,29 @@ const fr: Messages = {
   'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
   'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
   'batch.apply': 'Apply to {count} notes',
+
+  // Repeat an edit
+  'command.repeatEdit': 'Répéter ma dernière correction sur les lignes semblables',
+  'example.title': 'La même correction sur d’autres lignes',
+  'example.hint': 'La même correction sur {count} autres lignes',
+  'example.hintOne': 'La même correction sur 1 autre ligne',
+  'example.open': 'Voir les changements avant de les faire',
+  'example.dismiss': 'Ignorer',
+  'example.oneLine': '1 ligne',
+  'example.lines': '{count} lignes',
+  'example.count': 'À modifier : {lines}. Cliquez sur une ligne pour la laisser de côté.',
+  'example.previous': 'Lecture précédente de votre correction',
+  'example.next': 'Lecture suivante de votre correction',
+  'example.list': 'Voir la liste',
+  'example.hideList': 'Masquer la liste',
+  'example.apply': 'Appliquer',
+  'example.skip': 'Cliquez pour laisser cette ligne telle quelle',
+  'example.include': 'Cliquez pour modifier aussi cette ligne',
+  'notice.exampleNothing': 'Rien à répéter pour l’instant. Corrigez une ligne de cette note, puis relancez la commande : elle cherche d’autres lignes qui ont besoin de la même correction.',
+  'notice.exampleDone': 'Modifié : {lines}. Une seule annulation remet tout en place.',
+  'heading.example': 'Répéter une correction',
+  'setting.exampleHints.name': 'Proposer de répéter une correction',
+  'setting.exampleHints.desc': 'Quand vous corrigez une ligne, une petite étiquette signale si d’autres lignes de la note semblent avoir besoin de la même correction. Rien ne change tant que vous n’avez pas regardé et cliqué sur Appliquer. Si cette option est désactivée, la commande « Répéter ma dernière correction sur les lignes semblables » fonctionne toujours.',
 };
 
 export default fr;

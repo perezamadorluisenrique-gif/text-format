@@ -173,6 +173,29 @@ const zh: Messages = {
   'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
   'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
   'batch.apply': 'Apply to {count} notes',
+
+  // Repeat an edit
+  'command.repeatEdit': '在相似的行上重复我的上一次修改',
+  'example.title': '其他行的相同修改',
+  'example.hint': '还有 {count} 行可做相同修改',
+  'example.hintOne': '还有 1 行可做相同修改',
+  'example.open': '先查看更改，再执行',
+  'example.dismiss': '忽略',
+  'example.oneLine': '1 行',
+  'example.lines': '{count} 行',
+  'example.count': '将更改 {lines}。点击某一行可将其排除。',
+  'example.previous': '对此修改的上一种理解',
+  'example.next': '对此修改的下一种理解',
+  'example.list': '显示列表',
+  'example.hideList': '隐藏列表',
+  'example.apply': '应用',
+  'example.skip': '点击以保持此行不变',
+  'example.include': '点击以同时更改此行',
+  'notice.exampleNothing': '还没有可重复的修改。请先修改本笔记中的一行，然后再次运行此命令：它会查找需要相同修改的其他行。',
+  'notice.exampleDone': '已更改 {lines}。一次撤销即可全部还原。',
+  'heading.example': '重复修改',
+  'setting.exampleHints.name': '提示重复修改',
+  'setting.exampleHints.desc': '当你修改一行后，如果笔记中的其他行看起来也需要相同的修改，会出现一个小标签。在你查看并点击“应用”之前，不会更改任何内容。关闭后，命令“在相似的行上重复我的上一次修改”仍然可用。',
 };
 
 export default zh;

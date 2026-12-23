@@ -176,6 +176,29 @@ const ptBR: Messages = {
   'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
   'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
   'batch.apply': 'Apply to {count} notes',
+
+  // Repeat an edit
+  'command.repeatEdit': 'Repetir minha última correção em linhas parecidas',
+  'example.title': 'A mesma correção em outras linhas',
+  'example.hint': 'A mesma correção em mais {count} linhas',
+  'example.hintOne': 'A mesma correção em mais 1 linha',
+  'example.open': 'Ver as mudanças antes de fazê-las',
+  'example.dismiss': 'Dispensar',
+  'example.oneLine': '1 linha',
+  'example.lines': '{count} linhas',
+  'example.count': 'Vão mudar: {lines}. Clique em uma para deixá-la de fora.',
+  'example.previous': 'Leitura anterior da sua correção',
+  'example.next': 'Próxima leitura da sua correção',
+  'example.list': 'Mostrar lista',
+  'example.hideList': 'Ocultar lista',
+  'example.apply': 'Aplicar',
+  'example.skip': 'Clique para deixar esta linha como está',
+  'example.include': 'Clique para mudar esta linha também',
+  'notice.exampleNothing': 'Ainda não há nada para repetir. Corrija uma linha desta nota e execute o comando de novo: ele procura outras linhas que precisem da mesma correção.',
+  'notice.exampleDone': 'Alterado: {lines}. Um único desfazer reverte tudo.',
+  'heading.example': 'Repetir uma correção',
+  'setting.exampleHints.name': 'Oferecer repetir uma correção',
+  'setting.exampleHints.desc': 'Depois que você corrige uma linha, uma pequena etiqueta avisa se outras linhas da nota parecem precisar da mesma correção. Nada muda até você olhar e clicar em Aplicar. Com isto desligado, o comando “Repetir minha última correção em linhas parecidas” continua funcionando.',
 };
 
 export default ptBR;

@@ -176,6 +176,29 @@ const de: Messages = {
   'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
   'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
   'batch.apply': 'Apply to {count} notes',
+
+  // Repeat an edit
+  'command.repeatEdit': 'Meine letzte Änderung auf ähnliche Zeilen anwenden',
+  'example.title': 'Dieselbe Korrektur in anderen Zeilen',
+  'example.hint': 'Dieselbe Korrektur in {count} weiteren Zeilen',
+  'example.hintOne': 'Dieselbe Korrektur in 1 weiteren Zeile',
+  'example.open': 'Änderungen vorher ansehen',
+  'example.dismiss': 'Verwerfen',
+  'example.oneLine': '1 Zeile',
+  'example.lines': '{count} Zeilen',
+  'example.count': 'Wird geändert: {lines}. Klicke auf eine, um sie auszulassen.',
+  'example.previous': 'Vorherige Deutung deiner Änderung',
+  'example.next': 'Nächste Deutung deiner Änderung',
+  'example.list': 'Liste zeigen',
+  'example.hideList': 'Liste ausblenden',
+  'example.apply': 'Anwenden',
+  'example.skip': 'Klicken, um diese Zeile so zu lassen',
+  'example.include': 'Klicken, um auch diese Zeile zu ändern',
+  'notice.exampleNothing': 'Noch nichts zu wiederholen. Korrigiere eine Zeile dieser Notiz und führe den Befehl erneut aus: Er sucht andere Zeilen, die dieselbe Korrektur brauchen.',
+  'notice.exampleDone': 'Geändert: {lines}. Einmal Rückgängig nimmt alles zurück.',
+  'heading.example': 'Änderung wiederholen',
+  'setting.exampleHints.name': 'Wiederholung einer Änderung anbieten',
+  'setting.exampleHints.desc': 'Nachdem du eine Zeile korrigiert hast, zeigt ein kleiner Hinweis, ob andere Zeilen der Notiz dieselbe Korrektur zu brauchen scheinen. Nichts ändert sich, bis du es dir ansiehst und auf Anwenden klickst. Ist dies aus, funktioniert der Befehl „Meine letzte Änderung auf ähnliche Zeilen anwenden“ weiterhin.',
 };
 
 export default de;

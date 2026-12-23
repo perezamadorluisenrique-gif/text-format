@@ -1,0 +1,1098 @@
+/**
+ * Learns a rule from one line the user corrected, and finds the other lines
+ * it applies to. No network, no model: a small program synthesis.
+ *
+ *  1. Compare the line before and after, and take the part that changed.
+ *  2. Explain the new text: which pieces were copied from the old line (as
+ *     they were, recased, or a date rewritten) and which were typed.
+ *  3. Describe the old part from strict ("the word done") to loose ("the
+ *     text up to the comma"), each description a regular expression.
+ *  4. Keep the rules that turn every example into what the user wrote, run
+ *     them over the other lines, and rank them.
+ *
+ * Nothing here imports `obsidian`.
+ */
+import { CELL, type LineKind, type NoteLine, cells, readNote, rowBody, splitLine } from './lines.ts';
+import { type Value, findValues, readValue } from './values.ts';
+
+export interface Example {
+  line: number;
+  before: string;
+  after: string;
+}
+
+export interface LineChange {
+  line: number;
+  before: string;
+  after: string;
+}
+
+export interface Suggestion {
+  changes: LineChange[];
+  /** Likely enough to mention it, unasked, in a small label. Never enough to change anything. */
+  hint: boolean;
+  rule: Rule;
+  /** What the decision was based on, for measuring it. */
+  why: Evidence;
+}
+
+export interface Evidence {
+  examples: number;
+  changes: number;
+  /** How much of its own list the rule reaches, 0 to 1. */
+  coverage: number;
+  kind: LineKind;
+  typed: number;
+  literal: boolean;
+  anchored: boolean;
+  structural: boolean;
+  marker: boolean;
+  /** The change is a value written another way: a date, a price, a time. */
+  value: boolean;
+  /** Text went away and nothing took its place. */
+  removes: boolean;
+  /** Marks, order or capitals changed; every word is still there. */
+  reshapes: boolean;
+  /** A comma, a full stop or a space: too little to call it a pattern. */
+  slight: boolean;
+  /** The text replaced is a name, a code or a phrase, not an everyday word. */
+  special: boolean;
+}
+
+export interface LearnOptions {
+  /** Stop looking after this many milliseconds. */
+  budget?: number;
+  /** For tests: a clock. */
+  now?: () => number;
+  /** How many readings to return at most. */
+  limit?: number;
+}
+
+// --- Tokens ----------------------------------------------------------------
+
+type TokenKind = 'word' | 'digits' | 'space' | 'mark';
+
+interface Token {
+  kind: TokenKind;
+  text: string;
+  from: number;
+  to: number;
+}
+
+const TOKEN = /([\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*)|(\d+)|([ \t\u00a0]+)|(?:\*\*|__|\[\[|\]\]|==|~~|\]\(|:\/\/|[^])/gu;
+
+function tokenize(text: string): Token[] {
+  const out: Token[] = [];
+  TOKEN.lastIndex = 0;
+  for (let m = TOKEN.exec(text); m; m = TOKEN.exec(text)) {
+    const kind: TokenKind = m[1] !== undefined ? 'word' : m[2] !== undefined ? 'digits' : m[3] !== undefined ? 'space' : 'mark';
+    out.push({ kind, text: m[0], from: m.index, to: m.index + m[0].length });
+  }
+  return out;
+}
+
+const escape = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+const isWordChar = (char: string | undefined): boolean => char !== undefined && /[\p{L}\p{M}\p{N}_]/u.test(char);
+
+// --- What the user may have done to a copied piece -------------------------
+
+const strip = (text: string): string => text.normalize('NFD').replace(/\p{M}+/gu, '').normalize('NFC');
+const capital = (word: string): string => {
+  const [first = '', ...rest] = Array.from(word);
+  return first.toUpperCase() + rest.join('');
+};
+const small = (word: string): string => {
+  const [first = '', ...rest] = Array.from(word);
+  return first.toLowerCase() + rest.join('');
+};
+const eachWord = (text: string, f: (word: string) => string): string => text.replace(/[\p{L}\p{M}'’]+/gu, f);
+
+const RECASTS = {
+  same: (t: string) => t,
+  lower: (t: string) => t.toLowerCase(),
+  upper: (t: string) => t.toUpperCase(),
+  capital: (t: string) => capital(t),
+  sentence: (t: string) => capital(t.toLowerCase()),
+  title: (t: string) => eachWord(t, (w) => capital(w.toLowerCase())),
+  words: (t: string) => eachWord(t, capital),
+  small: (t: string) => small(t),
+  plain: (t: string) => strip(t),
+  'plain-lower': (t: string) => strip(t).toLowerCase(),
+  slug: (t: string) => strip(t).toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''),
+  snake: (t: string) => strip(t).toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, ''),
+  digits: (t: string) => t.replace(/[\s().-]/g, ''),
+  unspaced: (t: string) => t.replace(/\s+/g, ''),
+  unpadded: (t: string) => t.replace(/^0+(?=\d)/, ''),
+  initial: (t: string) => (Array.from(t)[0] ?? ''),
+  'initial-upper': (t: string) => (Array.from(t)[0] ?? '').toUpperCase(),
+} as const;
+type Recast = keyof typeof RECASTS;
+const RECAST_NAMES = Object.keys(RECASTS) as Recast[];
+
+// --- Explaining the new text -----------------------------------------------
+
+type Piece =
+  | { type: 'typed'; text: string }
+  | { type: 'copy'; a: number; b: number; recast: Recast }
+  | { type: 'value'; value: number; reading: string; spelling: string }
+  | { type: 'count'; start: number; pad: number };
+
+interface Explanation {
+  cost: number;
+  pieces: Piece[];
+}
+
+const KEEP = 8;
+/** Longest stretch of new text, and of old, that can still be a repeated correction. */
+const MAX_TARGET = 160;
+const MAX_TOKENS = 60;
+/** Letters and digits typed from scratch before it is simply new writing. */
+const MAX_TYPED = 40;
+/** Stretches that can grow, in one rule: each one multiplies the work of matching. */
+const MAX_OPEN = 3;
+/** The longest line for a rule with none, one, two or three of them. */
+const MAX_LINE = [20000, 2000, 500, 200];
+
+const pieceKey = (piece: Piece): string =>
+  piece.type === 'typed' ? `t${piece.text}` :
+  piece.type === 'copy' ? `c${piece.a}-${piece.b}${piece.recast}` :
+  piece.type === 'value' ? `v${piece.value}${piece.reading}${piece.spelling}` : `n${piece.start}/${piece.pad}`;
+
+interface Edge {
+  to: number;
+  cost: number;
+  piece: Piece;
+}
+
+/**
+ * The cheapest ways to build `target` from pieces of the old line. Copying is
+ * cheap, typing letters is dear, so what can come from the line does.
+ */
+function explain(
+  target: string, tokens: Token[], values: Value[], body: string, i: number, j: number, ordinal: number | null,
+): Explanation[] {
+  const initials = /^(?:\p{L}\. ?){2,}|^\p{Lu}{2,4}$/u.test(target);
+  const edges: Edge[][] = Array.from({ length: target.length + 1 }, () => []);
+  const at = new Map<string, number[]>();
+  Array.from({ length: target.length }, (_, p) => p).forEach((p) => {
+    const char = target[p];
+    const list = at.get(char);
+    if (list) list.push(p);
+    else at.set(char, [p]);
+  });
+  const offer = (text: string, cost: number, piece: Piece, padded = false): void => {
+    if (text === '') return;
+    for (const p of at.get(text[0]) ?? []) {
+      if (!target.startsWith(text, p)) continue;
+      const to = p + text.length;
+      // A copied word is a whole word: `an` is not a piece of `and`.
+      if (isWordChar(text[0]) && isWordChar(target[p - 1]) && !(padded && /^\d$/.test(target[p - 1])) && piece.type !== 'value') continue;
+      if (isWordChar(text[text.length - 1]) && isWordChar(target[to]) && piece.type !== 'value') continue;
+      // `a` left of `an` is not its initial; the `J` of `J. Smith` is.
+      if (piece.type === 'copy' && piece.recast.startsWith('initial') && !initials && target[to] !== '.') continue;
+      edges[p].push({ to, cost, piece });
+    }
+  };
+
+  // The day and month of a date get their zeros from the date itself.
+  const dated = (offset: number): boolean => values.some((v) =>
+    (v.type === 'date' || v.type === 'time') && v.from <= offset && v.to > offset);
+  const cell = (k: number): boolean => tokens[k].text === CELL;
+  for (let a = 0; a < tokens.length; a++) {
+    if (tokens[a].kind === 'space' || cell(a)) continue;
+    let words = 0;
+    // What stays outside the change is copied in short pieces; the change itself, whole.
+    const reach = a >= i && a < j ? MAX_TOKENS : 12;
+    if (a < i - 60 || a > j + 60) continue;
+    for (let b = a + 1; b <= tokens.length && b - a <= reach; b++) {
+      const last = tokens[b - 1];
+      if (cell(b - 1)) break;
+      if (last.kind === 'word' || last.kind === 'digits') words++;
+      if (last.kind === 'space' || words === 0) continue;
+      const text = body.slice(tokens[a].from, last.to);
+      const inside = a >= i && b <= j;
+      const base = inside ? 1 : 2;
+      const seen = new Set<string>();
+      for (const name of RECAST_NAMES) {
+        const first = name === 'initial' || name === 'initial-upper';
+        if (first && (b - a !== 1 || last.kind !== 'word')) continue;
+        const text2 = RECASTS[name](text);
+        if (seen.has(text2)) continue;
+        seen.add(text2);
+        const cost = first ? (initials ? 1.4 : base + 2.2) : base + (name === 'same' ? 0 : 0.8);
+        offer(text2, cost, { type: 'copy', a, b, recast: name }, !dated(tokens[a].from));
+      }
+    }
+  }
+
+  values.forEach((value, index) => {
+    const inside = value.from >= (tokens[i]?.from ?? body.length) && value.to <= (tokens[j - 1]?.to ?? 0);
+    for (const reading of value.readings) {
+      const spellings = readValue(value.type, body.slice(value.from, value.to), reading);
+      if (!spellings) continue;
+      const seen = new Set<string>();
+      for (const [spelling, text] of Object.entries(spellings)) {
+        if (seen.has(text) && value.type === 'date' && /^\p{L}/u.test(text)) continue;
+        seen.add(text);
+        offer(text, inside ? 1.1 : 2.1, { type: 'value', value: index, reading, spelling });
+      }
+    }
+  });
+
+  for (let p = 0; p < target.length; p++) {
+    const char = target[p];
+    edges[p].push({ to: p + 1, cost: isWordChar(char) ? (initials ? 2.5 : 1.5) : 0.3, piece: { type: 'typed', text: char } });
+    if (ordinal !== null && /\d/.test(char) && !/\d/.test(target[p - 1] ?? '')) {
+      const digits = /^\d+/.exec(target.slice(p))?.[0] ?? '';
+      if (digits.length <= 4) {
+        const start = Number(digits) - ordinal;
+        if (start >= 0) {
+          edges[p].push({
+            to: p + digits.length, cost: 2.6,
+            piece: { type: 'count', start, pad: digits.startsWith('0') ? digits.length : 0 },
+          });
+        }
+      }
+    }
+  }
+
+  // The year copied as text and the rest of the date read as a date: one or the other.
+  const cutsValue = (copy: Piece, read: Piece): boolean => {
+    if (copy.type !== 'copy' || read.type !== 'value') return false;
+    const value = values[read.value];
+    const from = tokens[copy.a].from;
+    const to = tokens[copy.b - 1].to;
+    return from < value.to && to > value.from && !(from <= value.from && to >= value.to);
+  };
+
+  const best: Explanation[][] = Array.from({ length: target.length + 1 }, () => []);
+  best[0].push({ cost: 0, pieces: [] });
+  for (let p = 0; p < target.length; p++) {
+    const here = best[p];
+    here.sort((x, y) => x.cost - y.cost);
+    const seen = new Set<string>();
+    for (const state of here) {
+      if (seen.size >= KEEP) break;
+      const key = state.pieces.map(pieceKey).join('\u0001');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const edge of edges[p]) {
+        const last = state.pieces[state.pieces.length - 1];
+        const { piece } = edge;
+        if (piece.type === 'value' && state.pieces.some((q) =>
+          q.type === 'value' && q.value === piece.value && q.reading !== piece.reading)) continue;
+        // A digit typed against a date is not part of the date.
+        if ((piece.type === 'value' && last?.type === 'typed' && /\d$/.test(last.text)) ||
+          (piece.type === 'typed' && last?.type === 'value' && /^\d/.test(piece.text))) continue;
+        if (state.pieces.some((q) => cutsValue(q, piece) || cutsValue(piece, q))) continue;
+        const joined = piece.type === 'typed' && last?.type === 'typed'
+          ? [...state.pieces.slice(0, -1), { type: 'typed' as const, text: last.text + piece.text }]
+          : [...state.pieces, piece];
+        best[edge.to].push({ cost: state.cost + edge.cost, pieces: joined });
+      }
+    }
+    best[p] = [];
+  }
+  const out: Explanation[] = [];
+  const seen = new Set<string>();
+  for (const state of best[target.length].sort((x, y) => x.cost - y.cost)) {
+    const key = state.pieces.map(pieceKey).join('\u0001');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...state, cost: state.cost + oddity(state.pieces) });
+    if (out.length >= KEEP) break;
+  }
+  const least = Math.min(...out.map((e) => e.cost));
+  return out.filter((e) => e.cost <= least + 3);
+}
+
+/**
+ * On the 12th, "12" is the day with and without a leading zero. The rest of
+ * the date tells which was meant: digits are padded alike, and a day next to
+ * a month's name is not padded.
+ */
+function oddity(pieces: Piece[]): number {
+  const spellings = pieces.flatMap((p) => (p.type === 'value' ? [p.spelling] : []));
+  // Nobody writes the same part twice.
+  const twice = new Set(spellings.map((s) => s[0])).size < spellings.length ? 4 : 0;
+  // Half a date read, half typed by hand: the 12 typed is the 12 that was there.
+  const mixed = spellings.length > 0 && pieces.some((p) => p.type === 'typed' && /\d/.test(p.text)) ? 4 : 0;
+  const named = spellings.some((s) => s.includes('-long-') || s.includes('-short-'));
+  const bare = spellings.filter((s) => s === 'D' || s === 'M').length;
+  const padded = spellings.filter((s) => s === 'DD' || s === 'MM').length;
+  if (named) return twice + mixed + padded * 0.1;
+  return twice + mixed + (bare > 0 && padded > 0 ? 4 : bare * 0.05);
+}
+
+// --- Rules -----------------------------------------------------------------
+
+type Output =
+  | { type: 'typed'; text: string }
+  | { type: 'copy'; groups: number[]; recast: Recast }
+  | { type: 'value'; group: number; valueType: Value['type']; reading: string; spelling: string }
+  | { type: 'count'; start: number; pad: number };
+
+/** What to do to the text of a line. */
+export interface BodyRule {
+  /** Group 1 is what stands before; then one group per stretch of the match. */
+  source: string;
+  output: Output[];
+  /** Change every place that matches, not just the first. */
+  every: boolean;
+  /** A link, code or an address the change happens inside of, if any. */
+  inside: string;
+  /** How many stretches of it can grow: the more, the shorter the lines it is run on. */
+  open: number;
+}
+
+export interface Rule {
+  kind: LineKind;
+  /** `- ` becomes `- [ ] `, whatever the indent. */
+  marker: { from: string; to: string } | null;
+  body: BodyRule | null;
+  /** The table column that changes. */
+  column: number;
+  /** Makes sense outside the list it was learned in. */
+  portable: boolean;
+  /** Only lines of the same kind and level can match. */
+  structural: boolean;
+  /** Learned from marks alone (`**`, a backtick): they mean another thing in another kind of line. */
+  marksOnly: boolean;
+}
+
+interface Candidate {
+  body: BodyRule;
+  cost: number;
+  /** Letters and digits the user typed that came from nowhere in the line. */
+  typed: number;
+  /** Replaces text by typed text: only safe where that very text appears. */
+  literal: boolean;
+  portable: boolean;
+  /** Bounded by punctuation or by both ends of the line, not just "the first word". */
+  anchored: boolean;
+  structural: boolean;
+  removes: boolean;
+  reshapes: boolean;
+  /** The text a literal rule looks for. */
+  gone: string;
+}
+
+/** Stretches of a line that are one thing: a rule never works on part of one unless it was learned inside one. */
+const SPANS = /(`+)[^`]+\1|\$[^$\n]+\$|!?\[\[[^\]\n]*\]\]|\]\([^)\s]*\)|<[^<>\n]+>|https?:\/\/[^\s)\]]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|#[\p{L}\p{N}_/-]+|\^[\w-]+$/gu;
+
+interface Span {
+  from: number;
+  to: number;
+  type: string;
+}
+
+function spansOf(body: string): Span[] {
+  const out: Span[] = [];
+  if (!/[`$[\]<@#^:]/.test(body)) return out;
+  SPANS.lastIndex = 0;
+  for (let m = SPANS.exec(body); m; m = SPANS.exec(body)) {
+    const c = m[0];
+    const type = c[0] === '`' ? 'code' : c[0] === '$' ? 'math' : c.startsWith(']') ? 'target' : c[0] === '<' ? 'html' :
+      c.startsWith('http') ? 'url' : c[0] === '#' ? 'tag' : c[0] === '^' ? 'id' : c.includes('[[') ? 'link' : 'mail';
+    out.push({ from: m.index, to: m.index + c.length, type });
+  }
+  return out;
+}
+
+const known = new WeakMap<NoteLine, Span[]>();
+/** The spans of a line of the note, worked out once however many rules look at it. */
+function spansIn(info: NoteLine): Span[] {
+  let spans = known.get(info);
+  if (!spans) {
+    spans = spansOf(info.body);
+    known.set(info, spans);
+  }
+  return spans;
+}
+
+/** The span the range is inside of, `''` for none, or null when it cuts one in two. */
+function insideOf(spans: Span[], from: number, to: number): string | null {
+  for (const span of spans) {
+    if (to <= span.from || from >= span.to) continue;
+    if (from <= span.from && to >= span.to) continue;
+    if (from >= span.from && to <= span.to) return span.type;
+    return null;
+  }
+  return '';
+}
+
+const compiled = new Map<string, RegExp>();
+function regex(source: string): RegExp {
+  let found = compiled.get(source);
+  if (!found) {
+    if (compiled.size > 4000) compiled.clear();
+    found = new RegExp(source, 'gu');
+    compiled.set(source, found);
+  }
+  found.lastIndex = 0;
+  return found;
+}
+
+/** Runs a rule on the text of a line. Null when it does not apply. */
+export function runBody(rule: BodyRule, body: string, ordinal: number, spans = spansOf(body)): string | null {
+  if (body.length > MAX_LINE[rule.open]) return null;
+  const re = regex(rule.source);
+  let out = '';
+  let last = 0;
+  let changed = false;
+  for (let m = re.exec(body); m; m = re.exec(body)) {
+    const left = m[1].length;
+    const from = m.index + left;
+    const to = m.index + m[0].length;
+    const text = body.slice(from, to);
+    const again = (): void => {
+      // Past a whole character: half of an emoji would be read as all of it again.
+      re.lastIndex = m.index + ((body.codePointAt(m.index) ?? 0) > 0xffff ? 2 : 1);
+    };
+    // `an` is not in `and`, nor `*` in `**`.
+    if (text !== '' && ((isWordChar(text[0]) && isWordChar(body[from - 1])) ||
+      (isWordChar(text[text.length - 1]) && isWordChar(body[to])) ||
+      (/[*_~=`]/.test(text[0]) && text[0] === body[from - 1]) ||
+      (/[*_~=`]/.test(text[text.length - 1]) && text[text.length - 1] === body[to]))) {
+      again();
+      continue;
+    }
+    if (insideOf(spans, from, to) !== rule.inside) {
+      again();
+      continue;
+    }
+    const piece = write(rule, m, ordinal, body.slice(0, from), body.slice(to));
+    if (piece === null) {
+      if (!rule.every) return null;
+      again();
+      continue;
+    }
+    out += body.slice(last, from) + piece;
+    last = to;
+    if (piece !== text) changed = true;
+    if (!rule.every) break;
+    if (m[0] === '') re.lastIndex++;
+  }
+  return changed ? out + body.slice(last) : null;
+}
+
+function write(rule: BodyRule, m: RegExpExecArray, ordinal: number, before: string, after: string): string | null {
+  const parts: { text: string; typed: boolean }[] = [];
+  for (const part of rule.output) {
+    if (part.type === 'typed') {
+      parts.push({ text: part.text, typed: true });
+    } else if (part.type === 'copy') {
+      parts.push({ text: RECASTS[part.recast](part.groups.map((g) => m[g]).join('')), typed: false });
+    } else if (part.type === 'value') {
+      const spellings = readValue(part.valueType, m[part.group], part.reading);
+      const text = spellings?.[part.spelling];
+      if (text === undefined) return null;
+      parts.push({ text, typed: false });
+    } else {
+      parts.push({ text: String(part.start + ordinal).padStart(part.pad, '0'), typed: true });
+    }
+  }
+  // A line that already has the brackets, the colon or the word is done.
+  for (let i = 0; i < parts.length; i++) {
+    if (!parts[i].typed) continue;
+    const mark = parts[i].text.trim();
+    if (mark === '' || (m[0].length > m[1].length && m[0].slice(m[1].length) === mark)) continue;
+    const previous = i === 0 ? before : parts[i - 1].text;
+    const next = i === parts.length - 1 ? after : parts[i + 1].text;
+    if (previous.trimEnd().endsWith(mark) || next.trimStart().startsWith(mark)) return null;
+  }
+  return parts.map((part) => part.text).join('');
+}
+
+// --- Describing the old text -----------------------------------------------
+
+/** 0: that very text. 1: words and digits of the same shape. 2: any words. 3: anything up to what follows. */
+type Level = 0 | 1 | 2 | 3;
+
+/**
+ * Letters and capitals as short ranges. `\p{L}` says it better, but every rule
+ * is a new expression, and compiling those tables hundreds of times is what
+ * takes the time. A letter is anything that is not a digit, a space or a mark.
+ */
+const NOT_LETTER = '\\s\\d!-\\/:-@\\[-`{-\u00a9\u00ab-\u00b4\u00b6-\u00b9\u00bb-\u00bf\u00d7\u00f7\u2000-\u2bff\u3000-\u303f\ufe00-\uffff\u{1f000}-\u{1ffff}\u001f';
+const LETTERS = `[^${NOT_LETTER}](?:['’]?[^${NOT_LETTER}])*`;
+const UPPER = 'A-ZÀ-ÖØ-ÞΑ-ΩЀ-ЯĀĂĄĆĈČĎĐĒĘĚĞĢĪİĶĻŁŃŅŇŌŐŒŘŚŞŠŢŤŪŮŰŹŻŽ';
+const LOWER = `${NOT_LETTER}${UPPER}`;
+const NOT_WORD = NOT_LETTER.replace('\\d', '');
+const WORD = `[^${NOT_WORD}](?:['’.&\\-]*[^${NOT_WORD}])*`;
+
+function shape(token: Token): string {
+  if (token.kind === 'digits') return `\\d{${token.text.length}}`;
+  if (token.kind === 'space') return ' +';
+  if (token.kind === 'mark') return escape(token.text);
+  if (/^\p{Lu}[^\p{Lu}]*$/u.test(token.text)) return `[${UPPER}](?:['’]?[^${NOT_LETTER}])*`;
+  if (/^\p{Lu}+$/u.test(token.text)) return `[${UPPER}]+`;
+  if (/^[^\p{Lu}]+$/u.test(token.text)) return `[^${LOWER}](?:['’]?[^${NOT_LETTER}])*`;
+  return LETTERS;
+}
+
+interface Described {
+  source: string;
+  /** Ends in a run that only the right-hand side can stop. */
+  open: boolean;
+  /** Holds a value, a mark or enough digits to be recognised by itself. */
+  telling: boolean;
+}
+
+const strongMark = (token: Token): boolean => token.kind === 'mark' && !/[.,'’-]/.test(token.text) && token.text !== CELL;
+
+function describe(
+  tokens: Token[], a: number, b: number, values: Value[], level: Level, stop: string,
+): Described {
+  const slice = tokens.slice(a, b);
+  if (slice.length === 0) return { source: '', open: false, telling: false };
+  if (level === 0) {
+    return {
+      source: slice.map((t) => (t.kind === 'space' ? ' +' : escape(t.text))).join(''), open: false,
+      telling: slice.some((t) => t.kind === 'word' || t.kind === 'digits' || strongMark(t)),
+    };
+  }
+  const hasWord = slice.some((t) => t.kind === 'word');
+  const from = slice[0].from;
+  const to = slice[slice.length - 1].to;
+  const own = values.filter((v) => v.from >= from && v.to <= to);
+  if (level === 3 && hasWord) {
+    const not = stop === '' ? '' : stop === '-' ? '\\-' : escape(stop);
+    const any = `[^${CELL}${not}]`;
+    // Text starts and ends on something visible: the spaces belong to what surrounds it.
+    return { source: `(?! )${any}+?`, open: true, telling: false };
+  }
+  let source = '';
+  let telling = own.length > 0;
+  let open = false;
+  for (let k = 0; k < slice.length; k++) {
+    const token = slice[k];
+    const value = own.find((v) => v.from === token.from);
+    if (value) {
+      source += `(?:${value.source})`;
+      while (k < slice.length && slice[k].to < value.to) k++;
+      open = false;
+      continue;
+    }
+    if (level >= 2 && token.kind === 'word') {
+      // A run of words of any length, however many the example had.
+      let end = k;
+      while (end + 2 < slice.length && slice[end + 1].kind === 'space' && /word|digits/.test(slice[end + 2].kind) &&
+        !own.some((v) => v.from === slice[end + 2].from)) end += 2;
+      source += `${WORD}(?: +${WORD})*?`;
+      k = end;
+      open = true;
+      continue;
+    }
+    if (level >= 2 && token.kind === 'digits') {
+      source += '\\d+';
+    } else {
+      source += shape(token);
+    }
+    open = false;
+    if (strongMark(token)) telling = true;
+    if (token.kind === 'digits' && token.text.length >= 3) telling = true;
+  }
+  return { source, open, telling };
+}
+
+/** Everything a rule can look at, for one example. */
+interface Case {
+  before: string;
+  after: string;
+  /** Its place in the list, when there are examples enough to see a count. */
+  ordinal: number | null;
+}
+
+function changedRange(old: Token[], fresh: Token[]): { i: number; j: number; k: number; l: number } {
+  let i = 0;
+  while (i < old.length && i < fresh.length && old[i].text === fresh[i].text) i++;
+  let j = old.length;
+  let l = fresh.length;
+  while (j > i && l > i && old[j - 1].text === fresh[l - 1].text) {
+    j--;
+    l--;
+  }
+  return { i, j, k: i, l };
+}
+
+/** Every way to slide a pure insertion or deletion along repeated text: `, x` or `x, `. */
+function slides(old: Token[], fresh: Token[]): { i: number; j: number; k: number; l: number }[] {
+  const base = changedRange(old, fresh);
+  const out = [base];
+  let { i, j, k, l } = base;
+  if (i === j || k === l) {
+    // Slide left while the token entering on the left equals the one leaving on the right.
+    const side = i === j ? fresh : old;
+    let [a, b] = i === j ? [k, l] : [i, j];
+    while (a > 0 && side[a - 1].text === side[b - 1].text && out.length < 4) {
+      a--;
+      b--;
+      i--; j--; k--; l--;
+      out.push({ i, j, k, l });
+    }
+  }
+  return out;
+}
+
+/** What carries meaning, as opposed to marks: letters, digits and pictures. */
+const CONTENT = /[\p{L}\p{N}\p{Extended_Pictographic}]/gu;
+
+const LEVELS: Level[] = [0, 1, 2, 3];
+const LEVEL_COST = [0, 0.3, 0.6, 1];
+
+function* candidates(example: Case): Generator<Candidate> {
+  const body = example.before;
+  const old = tokenize(body);
+  const fresh = tokenize(example.after);
+  const values = findValues(body).filter((v) =>
+    old.some((t) => t.from === v.from) && old.some((t) => t.to === v.to));
+  const spans = spansOf(body);
+
+  yield* uniform(body, example.after, old, fresh, spans);
+
+  for (const { i, j, k, l } of slides(old, fresh)) {
+    const target = k === l ? '' : example.after.slice(fresh[k].from, fresh[l - 1].to);
+    // A rewritten paragraph is writing, not a correction to repeat.
+    if (target.length > MAX_TARGET || j - i > MAX_TOKENS) continue;
+    const explanations = target === '' ? [{ cost: 0, pieces: [] }] : explain(target, old, values, body, i, j, example.ordinal);
+    for (const { pieces, cost } of explanations) {
+      yield* describeAll(body, old, values, spans, i, j, pieces, cost);
+    }
+  }
+}
+
+/** The same small change in several places of the line: `;` to `,`. */
+function* uniform(before: string, after: string, old: Token[], fresh: Token[], spans: Span[]): Generator<Candidate> {
+  const { i } = changedRange(old, fresh);
+  if (i >= old.length) return;
+  for (let size = 1; size <= 3 && i + size <= old.length; size++) {
+    const from = before.slice(old[i].from, old[i + size - 1].to);
+    if (before.split(from).length < 3 || from.includes(CELL)) continue;
+    for (let to = 0; to <= 4 && i + to <= fresh.length; to++) {
+      const into = to === 0 ? '' : after.slice(fresh[i].from, fresh[i + to - 1].to);
+      if (into === from || before.split(from).join(into) !== after) continue;
+      const inside = insideOf(spans, old[i].from, old[i + size - 1].to);
+      if (inside === null) continue;
+      const typed = (into.match(CONTENT) ?? []).length;
+      yield {
+        body: { source: `()(${escape(from)})`, output: into === '' ? [] : [{ type: 'typed', text: into }], every: true, inside, open: 0 },
+        cost: 1, typed, literal: typed > 0 || /[\p{L}\p{N}]/u.test(from), portable: true, anchored: true, structural: false,
+        removes: into === '', reshapes: typed === 0 && !/[\p{L}\p{N}]/u.test(from), gone: from,
+      };
+      return;
+    }
+  }
+}
+
+function* describeAll(
+  body: string, old: Token[], values: Value[], spans: Span[], i: number, j: number, pieces: Piece[], cost: number,
+): Generator<Candidate> {
+  // The stretch the rule must see: what changed plus everything copied from elsewhere.
+  let lo = i;
+  let hi = j;
+  const cuts = new Set<number>([i, j]);
+  const tokenAt = (offset: number, end: boolean): number => {
+    const index = old.findIndex((t) => (end ? t.to : t.from) === offset);
+    return end ? index + 1 : index;
+  };
+  for (const piece of pieces) {
+    let a: number;
+    let b: number;
+    if (piece.type === 'copy') [a, b] = [piece.a, piece.b];
+    else if (piece.type === 'value') [a, b] = [tokenAt(values[piece.value].from, false), tokenAt(values[piece.value].to, true)];
+    else continue;
+    lo = Math.min(lo, a);
+    hi = Math.max(hi, b);
+    cuts.add(a);
+    cuts.add(b);
+  }
+  // A value is cut whole or not at all.
+  const bounds = [...cuts].sort((x, y) => x - y);
+  const used = (a: number, b: number): boolean => pieces.some((p) =>
+    (p.type === 'copy' && p.a <= a && p.b >= b) ||
+    (p.type === 'value' && tokenAt(values[p.value].from, false) <= a && tokenAt(values[p.value].to, true) >= b));
+
+  interface Stretch { a: number; b: number; used: boolean; gone: boolean }
+  const stretches: Stretch[] = [];
+  for (let n = 0; n + 1 < bounds.length; n++) {
+    const [a, b] = [bounds[n], bounds[n + 1]];
+    stretches.push({ a, b, used: used(a, b), gone: a >= i && b <= j });
+  }
+  if (stretches.length > 16) return;
+
+  const typedText = pieces.map((p) => (p.type === 'typed' ? p.text : '')).join('');
+  const typed = (typedText.match(CONTENT) ?? []).length +
+    pieces.filter((p) => p.type === 'count').length;
+  const from = old[lo]?.from ?? body.length;
+  const to = hi > lo ? old[hi - 1].to : from;
+  const inside = insideOf(spans, from, to);
+  if (inside === null) return;
+
+  const groupOf = (index: number): number => index + 2;
+  const output: Output[] = [];
+  stretches.forEach((s, n) => {
+    if (s.b <= i) output.push({ type: 'copy', groups: [groupOf(n)], recast: 'same' });
+  });
+  for (const piece of pieces) {
+    if (piece.type === 'typed' || piece.type === 'count') output.push(piece);
+    else if (piece.type === 'copy') {
+      const groups = stretches.flatMap((s, n) => (s.a >= piece.a && s.b <= piece.b ? [groupOf(n)] : []));
+      output.push({ type: 'copy', groups, recast: piece.recast });
+    } else {
+      const value = values[piece.value];
+      const n = stretches.findIndex((s) => old[s.a].from === value.from && old[s.b - 1].to === value.to);
+      if (n === -1) return;
+      output.push({ type: 'value', group: groupOf(n), valueType: value.type, reading: piece.reading, spelling: piece.spelling });
+    }
+  }
+  stretches.forEach((s, n) => {
+    if (s.a >= j) output.push({ type: 'copy', groups: [groupOf(n)], recast: 'same' });
+  });
+
+  if (typed > MAX_TYPED) return;
+
+  const lefts = leftSides(body, old, lo);
+  const rights = rightSides(old, hi);
+  const after = old[hi];
+  const deleted = stretches.filter((s) => s.gone && !s.used && old.slice(s.a, s.b).some((t) => t.kind !== 'space'));
+  const goneWords = deleted.some((s) => old.slice(s.a, s.b).some((t) => t.kind === 'word' || t.kind === 'digits'));
+  const gone = deleted.map((s) => body.slice(old[s.a].from, old[s.b - 1].to)).join(' ').trim();
+  const seen = new Set<string>();
+
+  // Inside a link or a piece of code only the very same text is the same thing.
+  const levels = inside === '' ? LEVELS : LEVELS.slice(0, 1);
+  for (const copied of levels) {
+    for (const dropped of levels) {
+      if (!goneWords && dropped > 0 && deleted.length > 0) continue;
+      if (deleted.length === 0 && dropped !== copied) continue;
+      const parts = stretches.map((s, n) => {
+        const following = stretches[n + 1] ? old[stretches[n + 1].a] : after;
+        const stop = following && following.kind === 'mark' ? following.text[0] : '';
+        return describe(old, s.a, s.b, values, s.gone && !s.used ? dropped : copied, stop);
+      });
+      const core = parts.map((p) => `(${p.source})`).join('');
+      if (seen.has(core)) continue;
+      seen.add(core);
+      const growing = parts.filter((p) => p.open).length;
+      if (growing > MAX_OPEN) continue;
+      const open = growing > 0;
+      const telling = parts.some((p) => p.telling);
+      const endsOpen = parts.length > 0 && parts[parts.length - 1].open;
+      const literal = goneWords && dropped === 0;
+      // Words replaced by typed words mean "this word", never "any word".
+      const clash = goneWords && dropped > 0 && typed > 0 ? 5 : 0;
+      for (const left of lefts) {
+        for (const right of rights) {
+          if (endsOpen && right.type === 'none') continue;
+          if (open && left.type === 'none') continue;
+          if (hi === lo && left.type === 'none' && right.type === 'none') continue;
+          if (!telling && left.type === 'none' && right.type === 'none') continue;
+          const source = `${left.source}${core}${right.source}`;
+          const structural = !telling || open || hi === lo;
+          for (const every of left.type === 'start' ? [false] : [true, false]) {
+            yield {
+              body: { source, output, every, inside, open: growing },
+              cost: cost + (telling && !open ? 0 : (left.type === 'none' ? 0.7 : 0) + (right.type === 'none' ? 0.7 : 0)) + LEVEL_COST[copied] + (deleted.length > 0 ? LEVEL_COST[dropped] : 0) + clash + (lo === 0 && copied > 0 && !parts[0]?.telling && left.type === 'none' ? 0.6 : 0) + left.cost + right.cost,
+              typed,
+              literal,
+              portable: telling || left.type === 'mark' || right.type === 'mark' || left.marks,
+              anchored: (left.type !== 'none' && right.type !== 'none' && right.type !== 'space') || (telling && !open),
+              structural,
+              removes: pieces.length === 0,
+              reshapes: typed === 0 && !goneWords,
+              gone,
+            };
+          }
+        }
+      }
+    }
+  }
+}
+
+interface Side {
+  type: 'none' | 'mark' | 'start' | 'end' | 'space';
+  source: string;
+  cost: number;
+  marks: boolean;
+}
+
+/** What may be asked of the text before the match. */
+function leftSides(body: string, old: Token[], lo: number): Side[] {
+  const out: Side[] = [];
+  if (lo === 0) return [{ type: 'start', source: '(^)', cost: 0, marks: false }, { type: 'none', source: '()', cost: 0.15, marks: false }];
+  const gap = old[lo - 1]?.kind === 'space';
+  const mark = old[gap ? lo - 2 : lo - 1];
+  if (mark?.kind === 'mark') {
+    const text = escape(mark.text);
+    const space = gap ? ' +' : '';
+    const count = body.slice(0, old[lo]?.from ?? body.length).split(mark.text).length - 1;
+    if (count <= 12) {
+      out.push({ type: 'start', source: `(^(?:(?:(?!${text})[^])*${text}){${count}}${space})`, cost: 0.05, marks: true });
+    }
+    if (mark.text !== CELL) out.push({ type: 'mark', source: `(${text}${space})`, cost: 0.05, marks: true });
+  }
+  out.push({ type: 'none', source: '()', cost: 0.15, marks: false });
+  return out;
+}
+
+/** What may be asked of the text after it. */
+function rightSides(old: Token[], hi: number): Side[] {
+  if (hi === old.length) return [{ type: 'end', source: '(?=\\s*$)', cost: 0, marks: false }, { type: 'none', source: '', cost: 0.15, marks: false }];
+  const gap = old[hi].kind === 'space';
+  const mark = old[gap ? hi + 1 : hi];
+  const out: Side[] = [];
+  if (mark?.kind === 'mark') out.push({ type: 'mark', source: `(?=${gap ? ' +' : ''}${escape(mark.text)})`, cost: 0.05, marks: true });
+  if (gap) out.push({ type: 'space', source: '(?= )', cost: 0.12, marks: false });
+  out.push({ type: 'none', source: '', cost: 0.15, marks: false });
+  return out;
+}
+
+// --- Whole lines -----------------------------------------------------------
+
+const markerOf = (prefix: string): string => prefix.replace(/^[ \t]*(?:>[ \t]?)*[ \t]*/, '');
+
+/** `1. ` and `12. ` are one marker. */
+const sameMarker = (a: string, b: string): boolean => a.replace(/\d+/, '0') === b.replace(/\d+/, '0');
+
+/** The line after a rule, or null when the rule has nothing to do there. */
+export function runRule(rule: Rule, line: string, info: NoteLine, ordinal: number): string | null {
+  if (info.kind === 'table') return runOnRow(rule, line, info, ordinal);
+  let { prefix, body } = info;
+  if (rule.marker) {
+    const marker = markerOf(prefix);
+    if (!sameMarker(marker, rule.marker.from)) return null;
+    prefix = prefix.slice(0, prefix.length - marker.length) + rule.marker.to.replace(/^\d+/, String(ordinal + 1));
+  }
+  if (rule.body) {
+    const next = runBody(rule.body, body, ordinal, spansIn(info));
+    if (next === null) return null;
+    body = next;
+  }
+  const out = prefix + body;
+  return out === line || out.trim() === '' ? null : out;
+}
+
+function runOnRow(rule: Rule, line: string, info: NoteLine, ordinal: number): string | null {
+  if (!rule.body || rule.marker) return null;
+  const next = runBody(rule.body, info.body, ordinal, spansIn(info));
+  if (next === null) return null;
+  const fresh = next.split(CELL);
+  const row = cells(line);
+  if (fresh.length !== row.length) return null;
+  let out = line;
+  for (let c = row.length - 1; c >= 0; c--) {
+    if (fresh[c] === row[c].text) continue;
+    if (rule.column !== -1 && c !== rule.column) return null;
+    // An empty cell may be `||` or ten spaces wide: the text gets one on each side.
+    out = row[c].text === ''
+      ? `${out.slice(0, row[c].room.from)} ${fresh[c]} ${out.slice(row[c].room.to)}`
+      : out.slice(0, row[c].from) + fresh[c] + out.slice(row[c].to);
+  }
+  return out === line ? null : out;
+}
+
+// --- Learning --------------------------------------------------------------
+
+/** Lines a rule is tried on before the best ones are run on the whole note: the nearest. */
+const MAX_GROUP = 120;
+
+interface Scored {
+  rule: Rule;
+  score: number;
+  candidate: Candidate | null;
+}
+
+/**
+ * The rules that explain `examples` (oldest first, the last one counts most)
+ * and the lines of the note each would change, best first.
+ *
+ * `lines` is the note as it is now, with the examples already edited.
+ */
+export function learn(lines: readonly string[], examples: readonly Example[], options: LearnOptions = {}): Suggestion[] {
+  const now = options.now ?? (() => Date.now());
+  if (examples.length === 0) return [];
+
+  const original = [...lines];
+  for (const example of examples) original[example.line] = example.before;
+  const note = readNote(original);
+  const deadline = now() + (options.budget ?? 120);
+  let hurried = false;
+  const last = examples[examples.length - 1];
+  const home = note[last.line];
+  if (!home || home.kind === 'blank' || home.kind === 'fixed') return [];
+  if (examples.some((e) => note[e.line].kind !== home.kind)) return [];
+
+  const done = new Set(examples.map((e) => e.line));
+  const ordinals = new Map<number, number>();
+  const counts = new Map<string, number>();
+  note.forEach((line, i) => {
+    const n = counts.get(line.group) ?? 0;
+    ordinals.set(i, n);
+    counts.set(line.group, n + 1);
+  });
+  const ordinalOf = (i: number): number => ordinals.get(i) ?? 0;
+
+  // The example as marker and text.
+  let marker: Rule['marker'] = null;
+  let column = -1;
+  let current: Case;
+  if (home.kind === 'table') {
+    const before = cells(last.before);
+    const after = cells(last.after);
+    if (before.length !== after.length) return [];
+    const changed = before.flatMap((cell, c) => (cell.text === after[c].text ? [] : [c]));
+    if (changed.length !== 1) return [];
+    column = changed[0];
+    current = { before: home.body, after: after.map((c) => c.text).join(CELL), ordinal: examples.length > 1 ? ordinalOf(last.line) : null };
+  } else {
+    const plain = home.kind === 'code' || home.kind === 'property';
+    const after = plain ? { prefix: '', body: last.after, kind: home.kind } : splitLine(last.after);
+    const from = markerOf(home.prefix);
+    const to = markerOf(after.prefix);
+    if (after.body.trim() === '') return [];
+    if (from !== to) {
+      // Ticking a box says something about that task, not about the others.
+      if (from.replace(/\[.\]/, '[ ]') === to.replace(/\[.\]/, '[ ]')) return [];
+      if (!sameMarker(from, to)) marker = { from, to };
+    }
+    current = { before: home.body, after: after.body, ordinal: examples.length > 1 ? ordinalOf(last.line) : null };
+  }
+
+  const near = note.flatMap((line, i) => (line.group === home.group && !done.has(i) ? [i] : []));
+  const sample = near.length <= MAX_GROUP ? near : closest(near, last.line, MAX_GROUP);
+  const others = note.flatMap((line, i) =>
+    (line.group !== home.group && comparable(line.kind, home.kind) && !done.has(i) ? [i] : []));
+  const otherSample = others.length <= MAX_GROUP ? others : closest(others, last.line, MAX_GROUP);
+
+  // How wide a cell was left says nothing: some editors line the bars up again.
+  const same = home.kind === 'table'
+    ? (a: string | null, b: string): boolean => a !== null && rowBody(a) === rowBody(b)
+    : (a: string | null, b: string): boolean => a === b;
+  const fits = (rule: Rule): boolean => examples.every((e) =>
+    same(runRule(rule, e.before, note[e.line], ordinalOf(e.line)), e.after));
+
+  const scored: Scored[] = [];
+  const base = { kind: home.kind, marker, column };
+  if (current.before === current.after) {
+    if (!marker) return [];
+    const rule: Rule = { ...base, body: null, portable: false, structural: true, marksOnly: false };
+    if (fits(rule)) scored.push({ rule, score: 0, candidate: null });
+  } else {
+    const seen = new Set<string>();
+    let tried = 0;
+    for (const candidate of candidates(current)) {
+      if (++tried % 8 === 0 && now() > deadline) {
+        hurried = true;
+        break;
+      }
+      const key = `${candidate.body.source}\u0001${JSON.stringify(candidate.body.output)}\u0001${String(candidate.body.every)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const rule: Rule = { ...base, body: candidate.body, portable: candidate.portable, structural: candidate.structural || marker !== null,
+        marksOnly: candidate.reshapes && !candidate.body.output.some((o) => o.type === 'value') };
+      if (!fits(rule)) continue;
+      let changed = 0;
+      let seenLines = 0;
+      const late = (): boolean => ++seenLines % 32 === 0 && now() > deadline;
+      for (const i of sample) if (late()) break; else if (runRule(rule, original[i], note[i], ordinalOf(i)) !== null) changed++;
+      if (!rule.structural || rule.portable) {
+        for (const i of otherSample) if (late()) break; else if (applies(rule, note[i], home) && runRule(rule, original[i], note[i], ordinalOf(i)) !== null) changed++;
+      }
+      if (changed === 0) continue;
+      scored.push({ rule, candidate, score: changed });
+    }
+    const most = Math.max(1, ...scored.map((s) => s.score));
+    for (const s of scored) s.score = (4 * s.score) / most - (s.candidate?.cost ?? 0);
+  }
+  scored.sort((a, b) => b.score - a.score);
+
+  // The winners, run on the whole note. Rules that change the same lines the same way are one reading.
+  const out: Suggestion[] = [];
+  const limit = options.limit ?? 3;
+  for (const { rule, candidate, score } of scored.slice(0, 60)) {
+    // Another reading has to be nearly as good to be worth a look.
+    if (out.length > 0 && score < scored[0].score - 2) break;
+    if (out.length >= limit || (out.length > 0 && now() > deadline + 40)) break;
+    const changes: LineChange[] = [];
+    let inGroup = 0;
+    let stopped = false;
+    note.forEach((line, i) => {
+      if (stopped || (i % 64 === 63 && now() > deadline + 200)) {
+        stopped = true;
+        return;
+      }
+      if (done.has(i) || !applies(rule, line, home)) return;
+      const after = runRule(rule, original[i], line, ordinalOf(i));
+      if (after === null) return;
+      changes.push({ line: i, before: original[i], after });
+      if (line.group === home.group) inGroup++;
+    });
+    // Half a list is worse than none.
+    if (stopped) break;
+    if (changes.length === 0) continue;
+    const why: Evidence = {
+      examples: examples.length, changes: changes.length, coverage: near.length === 0 ? 0 : inGroup / near.length, kind: home.kind,
+      typed: candidate?.typed ?? 0, literal: candidate?.literal ?? false, anchored: candidate?.anchored ?? false,
+      structural: rule.structural, marker: rule.marker !== null,
+      value: rule.body?.output.some((o) => o.type === 'value') ?? false,
+      removes: candidate?.removes ?? false, reshapes: candidate?.reshapes ?? false,
+      slight: isSlight(last.before, last.after),
+      special: /[\p{L}\p{N}]/u.test(candidate?.gone ?? '') && !/^[\p{Ll}'’]+$/u.test(candidate?.gone ?? '') &&
+        !/^\p{Lu}?[\p{Ll}'’]+$/u.test(candidate?.gone ?? '') || /.\p{Lu}[\p{Ll}]/u.test(` ${candidate?.gone ?? ''}`),
+    };
+    // The same changes on fewer lines is not another reading: lines can be taken out one by one.
+    const known = out.some((s) => {
+      const after = new Map(s.changes.map((c) => [c.line, c.after]));
+      return changes.every((c) => after.get(c.line) === c.after);
+    });
+    if (known) continue;
+    out.push({
+      changes, rule,
+      why,
+      // Out of time, the best reading may be one that was not looked at.
+      hint: !hurried && worthAHint(why),
+    });
+  }
+  return out;
+}
+
+function closest(list: number[], line: number, size: number): number[] {
+  return [...list].sort((a, b) => Math.abs(a - line) - Math.abs(b - line)).slice(0, size).sort((a, b) => a - b);
+}
+
+/** Kinds a rule about words, dates or marks can cross between. */
+function comparable(kind: LineKind, home: LineKind): boolean {
+  if (kind === home) return kind !== 'property' && kind !== 'code';
+  const prose = new Set<LineKind>(['text', 'bullet', 'number', 'task', 'heading', 'quote']);
+  return prose.has(kind) && prose.has(home);
+}
+
+function applies(rule: Rule, line: NoteLine, home: NoteLine): boolean {
+  if (line.group === home.group) return true;
+  if (home.kind === 'table' || !rule.portable) return false;
+  if (rule.structural || rule.marksOnly) return line.kind === home.kind && markerOf(line.prefix).replace(/\d+/, '0').replace(/\[.\]/, '') === markerOf(home.prefix).replace(/\d+/, '0').replace(/\[.\]/, '');
+  return comparable(line.kind, home.kind);
+}
+
+/** True when nothing but a space or a sentence mark came or went. */
+function isSlight(before: string, after: string): boolean {
+  const bare = (text: string): string => text.replace(/[\s.,;:!?]+/g, '');
+  return bare(before) === bare(after);
+}
+
+/**
+ * Is this worth a small label nobody asked for? Tuned on 4,000 corrections
+ * people made in public notes: after one word is swapped in prose, the same
+ * word elsewhere is right far too seldom to bring it up.
+ */
+export function worthAHint(why: Evidence): boolean {
+  if (why.value) return true;
+  if (why.examples >= 2) return !why.slight || why.coverage >= 0.5;
+  // From one line, only: a name or a code written another way, or a list whose lines nearly all have the same shape.
+  if (why.slight || why.marker || why.kind === 'heading') return false;
+  if (why.literal) return why.special || why.kind === 'table' || why.kind === 'code' || why.kind === 'property';
+  if (why.typed > 0) return false;
+  if (why.structural) return why.coverage >= 0.6 && why.changes >= 2 && why.kind !== 'text';
+  return why.reshapes;
+}

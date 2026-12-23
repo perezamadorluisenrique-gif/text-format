@@ -17,7 +17,9 @@ import {
   SuggestModal,
   TFile,
   TFolder,
+  editorLivePreviewField,
 } from 'obsidian';
+import type { EditorView } from '@codemirror/view';
 
 import { MAX_UNDO_CHARS, parseUndo, planNote, restoreText, toUndoBatch, undoSize } from './src/batch.ts';
 import type { NotePlan, UndoBatch } from './src/batch.ts';
@@ -55,6 +57,7 @@ import {
   replacementError,
   runReplacement,
 } from './src/replace.ts';
+import { exampleExtension, repeatLastEdit } from './src/example/editor.ts';
 import { t } from './src/i18n.ts';
 import { frontmatterLineCount } from './src/segments.ts';
 
@@ -100,6 +103,8 @@ interface TextFormatSettings extends HintSettings {
   replacements: SavedReplacement[];
   /** "Text case" and "Cleanup" in the editor's right-click (long-press) menu. */
   editorMenu: boolean;
+  /** A label next to a corrected line when others look like they need the same correction. */
+  exampleHints: boolean;
 }
 
 /** The setting behind each Tidy step. */
@@ -130,6 +135,7 @@ const DEFAULT_SETTINGS: TextFormatSettings = {
   cleanOnPaste: false,
   replacements: [],
   editorMenu: true,
+  exampleHints: true,
   ...HINT_DEFAULTS,
   proHintShown: {},
 };
@@ -384,6 +390,23 @@ export default class TextFormatPlugin extends Plugin {
       name: t('command.undoTidyMany'),
       icon: 'undo-2',
       callback: () => void this.undoBatch(),
+    });
+
+    this.registerEditorExtension(exampleExtension({
+      hints: () => this.settings.exampleHints,
+      drawnAsTable: (state) => state.field(editorLivePreviewField, false) === true,
+      onApplied: (count) => new Notice(t('notice.exampleDone', {
+        lines: count === 1 ? t('example.oneLine') : t('example.lines', { count }),
+      })),
+    }));
+    this.addCommand({
+      id: 'repeat-last-edit',
+      name: t('command.repeatEdit'),
+      icon: 'wand-2',
+      editorCallback: (editor: Editor) => {
+        const view = (editor as Editor & { cm?: EditorView }).cm;
+        if (!view || !repeatLastEdit(view)) new Notice(t('notice.exampleNothing'), 8000);
+      },
     });
 
     this.registerEvent(this.app.workspace.on('editor-paste', (evt, editor) => this.cleanPaste(evt, editor)));
@@ -1219,6 +1242,7 @@ const SETTING_TEXT: Record<Exclude<keyof TextFormatSettings, 'replacements' | 'p
   cleanOnPaste: { name: t('setting.cleanOnPaste.name'), desc: t('setting.cleanOnPaste.desc') },
   keepImageAltText: { name: t('setting.keepImageAltText.name'), desc: t('setting.keepImageAltText.desc') },
   editorMenu: { name: t('setting.editorMenu.name'), desc: t('setting.editorMenu.desc') },
+  exampleHints: { name: t('setting.exampleHints.name'), desc: t('setting.exampleHints.desc') },
   proHints: { name: t('setting.proHints.name'), desc: t('setting.proHints.desc') },
 };
 
@@ -1332,6 +1356,16 @@ class TextFormatSettingTab extends PluginSettingTab {
             render: (setting) => {
               this.renderReplacements(setting.settingEl);
             },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        heading: t('heading.example'),
+        items: [
+          {
+            ...SETTING_TEXT.exampleHints,
+            control: { type: 'toggle', key: 'exampleHints', defaultValue: DEFAULT_SETTINGS.exampleHints },
           },
         ],
       },
@@ -1463,6 +1497,18 @@ class TextFormatSettingTab extends PluginSettingTab {
 
     new Setting(containerEl).setName(t('heading.replacements')).setHeading();
     this.renderReplacements(containerEl.createDiv());
+
+    new Setting(containerEl).setName(t('heading.example')).setHeading();
+
+    new Setting(containerEl)
+      .setName(SETTING_TEXT.exampleHints.name)
+      .setDesc(SETTING_TEXT.exampleHints.desc)
+      .addToggle((toggle) => toggle
+        .setValue(settings.exampleHints)
+        .onChange(async (value) => {
+          settings.exampleHints = value;
+          await this.plugin.saveSettings();
+        }));
 
     new Setting(containerEl).setName(t('heading.menus')).setHeading();
     new Setting(containerEl)

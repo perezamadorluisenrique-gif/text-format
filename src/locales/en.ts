@@ -180,6 +180,29 @@ const en = {
   'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
   'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
   'batch.apply': 'Apply to {count} notes',
+
+  // Repeat an edit
+  'command.repeatEdit': 'Repeat my last edit on similar lines',
+  'example.title': 'Same fix on other lines',
+  'example.hint': 'Same fix on {count} more lines',
+  'example.hintOne': 'Same fix on 1 more line',
+  'example.open': 'Show the changes before making them',
+  'example.dismiss': 'Dismiss',
+  'example.oneLine': '1 line',
+  'example.lines': '{count} lines',
+  'example.count': '{lines} will change. Click one to leave it out.',
+  'example.previous': 'Previous reading of your edit',
+  'example.next': 'Next reading of your edit',
+  'example.list': 'Show list',
+  'example.hideList': 'Hide list',
+  'example.apply': 'Apply',
+  'example.skip': 'Click to leave this line as it is',
+  'example.include': 'Click to change this line too',
+  'notice.exampleNothing': 'Nothing to repeat yet. Correct one line of this note, then run the command again: it looks for other lines that need the same correction.',
+  'notice.exampleDone': 'Changed: {lines}. One undo takes it all back.',
+  'heading.example': 'Repeat an edit',
+  'setting.exampleHints.name': 'Offer to repeat an edit',
+  'setting.exampleHints.desc': 'After you correct a line, a small label says when other lines of the note look like they need the same correction. Nothing changes until you look at it and press Apply. With this off, the command “Repeat my last edit on similar lines” still works.',
 } as const;
 
 export default en;
