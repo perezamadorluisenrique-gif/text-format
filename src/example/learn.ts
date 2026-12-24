@@ -1162,6 +1162,7 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
         (text.after.match(/\d/g) ?? []).length < (text.before.match(/\d/g) ?? []).length),
       grouped: value.some((o) => o.spelling.startsWith('grouped')) && !/[.,]\d{3}/.test(text.before),
       gone, came, ...text,
+      alike: changes.every((c) => c.before.length <= 3 * last.before.length),
       drops: losesWords(text.before, text.after) && !/\p{L}/u.test(came) &&
         !rule.body?.output.some((o) => o.type === 'copy' && o.recast.startsWith('initial')),
     };
