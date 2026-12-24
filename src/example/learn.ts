@@ -1160,6 +1160,7 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
       if (after === null) return;
       if (keepsWords && losesWords(original[i], after)) destroys = true;
       if (keepsFigures && !tellsTime && losesFigures(original[i], after)) destroys = true;
+      if (rule.body?.inside === '' && recastsSpans(original[i], after)) return;
       if (home.kind === 'property' && !safeProperty(original[i], after, last)) return;
       changes.push({ line: i, before: original[i], after });
       if (line.group === home.group) inGroup++;
@@ -1205,6 +1206,18 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
     });
   }
   return out;
+}
+
+const times = (text: string, part: string): number => text.split(part).length;
+
+/** Whether a link, an address or code comes out with other capitals: it would lead nowhere. */
+function recastsSpans(before: string, after: string): boolean {
+  const [old, fresh] = [before.toLowerCase(), after.toLowerCase()];
+  return spansOf(before).some(({ from, to, type }) => {
+    if (type === 'math' || type === 'html') return false;
+    const text = before.slice(from, to);
+    return times(after, text) < times(before, text) && times(fresh, old.slice(from, to)) >= times(old, old.slice(from, to));
+  });
 }
 
 /** Whether some letter of the line is gone. */

@@ -39,6 +39,7 @@ test('capitals change around links, code and addresses, not inside them', () => 
   ['upper', '- For pop-up windows, show it', '- FOR POP-UP WINDOWS, SHOW IT', ['- Use the `icon` of [[My note|mine]]', '- See [docs](https://a.org/b) and #tag'],
     ['- USE THE `icon` OF [[My note|mine]]', '- SEE [DOCS](https://a.org/b) AND #tag'], true],
   ['upper, with a link in the example', '- Ask [[Ana Ruiz]] about it', '- ASK [[Ana Ruiz]] ABOUT IT', ['- Read [[The book]] again'], ['- READ [[The book]] AGAIN'], false],
+  ['upper, code and all', '- Use the `a-b` channel', '- USE THE `A-B` CHANNEL', ['- Set the `c-d` option', '- Set the `c-d` or `C-D` option', '- See the [docs](c-d/e) page'], [], false],
 ]));
 
 test('a fact put right in one line is a fact about that line', () => {
