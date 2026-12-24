@@ -4,6 +4,10 @@ The release workflow uses the section named after the version being released
 as the release description, so every version needs one. `npm version <x.y.z>`
 renames the `Unreleased` heading below to that version.
 
+## 0.11.4
+
+- New README opening with a short demo, and a clearer description. The README no longer mentions a free trial of the Pro version, which does not exist.
+
 ## 0.11.3
 
 - Fixed: on iPhones with an iOS older than 16.4 the plugin did not load since 0.11.0.

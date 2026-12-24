@@ -1,15 +1,30 @@
 # Text Case and Cleanup
 
-[![Latest release](https://img.shields.io/github/v/release/perezamadorluisenrique-gif/text-format?sort=semver)](https://github.com/perezamadorluisenrique-gif/text-format/releases/latest)
-[![Downloads](https://img.shields.io/badge/dynamic/json?logo=obsidian&color=%23483699&label=downloads&query=%24%5B%22text-format%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json)](https://obsidian.md/plugins?id=text-format)
-[![CI](https://github.com/perezamadorluisenrique-gif/text-format/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/perezamadorluisenrique-gif/text-format/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/perezamadorluisenrique-gif/text-format)](LICENSE)
+You fix one line, and then the same thing by hand on twenty more. Fix the first one and let the rest follow.
+
+[![Install free](https://raw.githubusercontent.com/perezamadorluisenrique-gif/text-format/main/docs/install-free.svg)](https://obsidian.md/plugins?id=text-format)
+
+![A date is corrected by hand in one line of a list; a label offers the same fix on three more lines, the changes are shown in place and applied](https://raw.githubusercontent.com/perezamadorluisenrique-gif/text-format/main/docs/cover.gif)
+
+Free and open source, on desktop and mobile. Also changes case, cleans up text pasted from a PDF, and tidies a whole note in one step.
+
+## Text Case Pro: your own cleanup, on autopilot
+
+[![Text pasted from a PDF with broken words and stray spaces on the left, and the same text clean on the right](https://raw.githubusercontent.com/perezamadorluisenrique-gif/text-format/main/docs/pro.png)](https://plugins.bolsterfy.com/plugins/text-case-pro?ref=readme-text-format)
+
+- **Recipes.** Chain cleanups, case changes and replacements into one command, or attach them to a folder and new notes arrive clean.
+- **Find and replace across the vault**, with every match shown first and one-step undo.
+- **Paste from a PDF or an email and it knows what to clean.** Broken lines, reply marks and signatures go; "self-service" keeps its hyphen.
+
+[![See Text Case Pro](https://raw.githubusercontent.com/perezamadorluisenrique-gif/text-format/main/docs/see-pro.svg)](https://plugins.bolsterfy.com/plugins/text-case-pro?ref=readme-text-format)
+
+**$12, one-time payment.** No subscription: it is yours to keep on up to 3 devices, with a year of updates. For Obsidian on a computer. It adds to the free plugin, so install that one first.
+
+## How it works
 
 Correct one line and get the same fix on the others, change the case of the
 text you have selected, and clean up prose that came out of a PDF, a scan or a
 web page.
-
-![A date corrected by hand in one line of a list; a label offers the same fix on the other lines, the changes are previewed in place and applied](https://raw.githubusercontent.com/perezamadorluisenrique-gif/text-format/main/docs/repeat-an-edit.gif)
 
 Everything runs on the text in front of you. There is no network access, no
 telemetry and no AI, and no text of yours changes unless you ask. Each change
@@ -19,15 +34,12 @@ on.
 
 ![Selecting a note and running Title case from the command palette](https://raw.githubusercontent.com/perezamadorluisenrique-gif/text-format/main/docs/title-case.gif)
 
-**Interface languages:** English, 简体中文, 日本語, 한국어, Español, Deutsch, Français, Português (Brasil) and Русский, following Obsidian's language setting. A translation that reads wrong? [Open an issue](https://github.com/perezamadorluisenrique-gif/text-format/issues/new/choose) with the text and what it should say.
-
-## Pro
-
-[Text Case Pro](https://perezamadorluisenrique-gif.github.io/pro/text-case/) is an optional paid companion (one-time payment, 14-day free trial): recipes (named chains of cleanups, case changes and your saved replacements) with their own commands and hotkeys, a report of what each step changed, paste profiles for text from a PDF or an email, and find and replace across the vault. Everything described above stays free in this plugin, and this plugin never needs Pro.
-
-**Pro tips (static, inside this plugin only).** Text Case and Cleanup shows one line of text about Text Case Pro in one place, its own **Tidy note** dialog (the one that lists what each step would change): only when the selection or note being tidied has 40 lines or more, or 3,000 characters or more, and at most once every 14 days. The text is fixed and ships with the plugin: nothing is loaded from the internet, nothing is counted or sent, and **Learn more** only opens the Pro page in your browser. **Don't show again** on the tip, or the **Show Pro tips** setting, turns it off for good. With **Confirm before tidying** off there is no dialog, so no tip.
-
 ## Installing
+
+[![Latest release](https://img.shields.io/github/v/release/perezamadorluisenrique-gif/text-format?sort=semver)](https://github.com/perezamadorluisenrique-gif/text-format/releases/latest)
+[![Downloads](https://img.shields.io/badge/dynamic/json?logo=obsidian&color=%23483699&label=downloads&query=%24%5B%22text-format%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json)](https://obsidian.md/plugins?id=text-format)
+[![CI](https://github.com/perezamadorluisenrique-gif/text-format/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/perezamadorluisenrique-gif/text-format/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/perezamadorluisenrique-gif/text-format)](LICENSE)
 
 In Obsidian, open Settings -> Community plugins -> Browse, search for
 Text Case and Cleanup, then install and enable it.
@@ -345,6 +357,14 @@ Obsidian, so it runs and is tested under plain Node. `main.ts` and `src/example/
 that talk to the editor, and it edits by range inside one
 `editor.transaction`, so a command is one undo step and never replaces the
 document.
+
+## Pro
+
+[Text Case Pro](https://plugins.bolsterfy.com/plugins/text-case-pro?ref=readme-text-format) is an optional paid companion (one-time payment): recipes (named chains of cleanups, case changes and your saved replacements) with their own commands and hotkeys, a report of what each step changed, paste profiles for text from a PDF or an email, and find and replace across the vault. Everything described above stays free in this plugin, and this plugin never needs Pro.
+
+**Pro tips (static, inside this plugin only).** Text Case and Cleanup shows one line of text about Text Case Pro in one place, its own **Tidy note** dialog (the one that lists what each step would change): only when the selection or note being tidied has 40 lines or more, or 3,000 characters or more, and at most once every 14 days. The text is fixed and ships with the plugin: nothing is loaded from the internet, nothing is counted or sent, and **Learn more** only opens the Pro page in your browser. **Don't show again** on the tip, or the **Show Pro tips** setting, turns it off for good. With **Confirm before tidying** off there is no dialog, so no tip.
+
+**Interface languages:** English, 简体中文, 日本語, 한국어, Español, Deutsch, Français, Português (Brasil) and Русский, following Obsidian's language setting. A translation that reads wrong? [Open an issue](https://github.com/perezamadorluisenrique-gif/text-format/issues/new/choose) with the text and what it should say.
 
 ## More plugins by Siulved54
 
