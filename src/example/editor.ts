@@ -11,8 +11,9 @@ import {
 } from '@codemirror/view';
 
 import { t } from '../i18n.ts';
-import { diff } from './diff.ts';
-import type { LineChange } from './learn.ts';
+import { diff, smallestChange } from './diff.ts';
+import type { LineChange, Suggestion } from './learn.ts';
+import { typed } from './watch.ts';
 import { type Offer, applied, editFor, findOffer, keptChanges, offerField, setOffer, watchField } from './offer.ts';
 
 export interface ExampleOptions {
@@ -37,13 +38,23 @@ const settings = StateField.define<ExampleOptions | null>({ create: () => null, 
 
 // --- Actions ---------------------------------------------------------------
 
+/** Gives the keyboard back to the note when the button that had it is about to go. */
+function returnFocus(view: EditorView): void {
+  const active = view.dom.doc.activeElement;
+  if (view.dom.contains(active) && !view.contentDOM.contains(active)) view.focus();
+}
+
 function close(view: EditorView): void {
+  returnFocus(view);
   view.dispatch({ effects: setOffer.of(null) });
 }
 
 function preview(view: EditorView): void {
   const offer = view.state.field(offerField);
-  if (offer) view.dispatch({ effects: setOffer.of({ ...offer, stage: 'preview' }) });
+  if (!offer) return;
+  // The label may be a button inside the text, and it had the keyboard.
+  if (view.dom.doc.activeElement?.closest('.text-format-example-label')) view.focus();
+  view.dispatch({ effects: setOffer.of({ ...offer, stage: 'preview' }) });
 }
 
 function turn(view: EditorView, by: number): void {
@@ -102,14 +113,11 @@ function button(parent: HTMLElement, cls: string, text: string, label: string, r
 }
 
 /** The label itself, next to the line or, for a table drawn as one, in the bar. */
-function drawLabel(parent: HTMLElement, view: EditorView, count: number, key: string): void {
+function drawLabel(parent: HTMLElement, view: EditorView, count: number): void {
   const box = parent.createSpan({ cls: 'text-format-example-label' });
   const text = count === 1 ? t('example.hintOne') : t('example.hint', { count });
   button(box, 'text-format-example-open', text, t('example.open'), () => preview(view));
-  button(box, 'text-format-example-dismiss', '×', t('example.dismiss'), () => {
-    view.plugin(watcher)?.dismiss(key);
-    close(view);
-  });
+  button(box, 'text-format-example-dismiss', '×', t('example.dismiss'), () => close(view));
 }
 
 class LabelWidget extends WidgetType {
@@ -123,7 +131,7 @@ class LabelWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const box = createSpan();
-    drawLabel(box, view, this.count, this.key);
+    drawLabel(box, view, this.count);
     return box;
   }
 
@@ -199,8 +207,8 @@ function decorate(state: EditorState): DecorationSet {
   return builder.finish();
 }
 
-const inTable = (state: EditorState, offer: Offer): boolean =>
-  offer.readings[0].rule.kind === 'table' && (state.field(settings)?.drawnAsTable(state) ?? false);
+const inTable = (state: EditorState, offer: Offer | null): boolean =>
+  offer?.readings[0].rule.kind === 'table' && (state.field(settings)?.drawnAsTable(state) ?? false);
 
 const drawn = StateField.define<DecorationSet>({
   create: decorate,
@@ -254,7 +262,7 @@ function keepClear(dom: HTMLElement): { mount: () => void; destroy: () => void }
 }
 
 /** Rows drawn in the list at most; the count above it is always the real one. */
-const MAX_ROWS = 200;
+const MAX_ROWS = 500;
 
 function bar(view: EditorView, options: ExampleOptions): Panel {
   const dom = createDiv({ cls: 'text-format-example-bar', attr: { role: 'region', 'aria-label': t('example.title') } });
@@ -266,8 +274,10 @@ function bar(view: EditorView, options: ExampleOptions): Panel {
   button(turns, 'clickable-icon', '›', t('example.next'), () => turn(view, 1));
   const actions = row.createSpan({ cls: 'text-format-example-actions' });
   let open = false;
+  let shown: Suggestion | null = null;
   const listButton = button(actions, '', '', t('example.list'), () => {
     open = !open;
+    shown = null;
     draw(view.state);
   });
   button(actions, '', t('modal.tidy.cancel'), t('modal.tidy.cancel'), () => close(view));
@@ -285,46 +295,83 @@ function bar(view: EditorView, options: ExampleOptions): Panel {
     accept.disabled = kept === 0;
     listButton.setText(open ? t('example.hideList') : t('example.list'));
     list.toggleClass('is-hidden', !open);
-    list.empty();
-    if (open) drawList(list, view, offer);
+    // Drawn once for each reading: a list drawn again would drop the keyboard focus and the scroll.
+    const reading = offer.readings[offer.index];
+    if (shown !== reading) {
+      shown = reading;
+      list.empty();
+      if (open) drawList(list, view, offer);
+    }
+    list.querySelectorAll<HTMLInputElement>('input').forEach((box, i) => {
+      box.checked = !offer.skipped.has(reading.changes[i].line);
+    });
+  };
+  // Some changes cannot be seen in their place: a table drawn as a table, a folded section, the rest of a long note.
+  const openIfUnseen = (): void => {
+    view.requestMeasure({
+      key: dom,
+      read: () => !open && hasUnseen(view, dom),
+      write: (unseen) => {
+        if (!unseen) return;
+        open = true;
+        shown = null;
+        draw(view.state);
+      },
+    });
   };
   // Not a keymap: the Vim mode takes Enter before any keymap sees it.
   const keys = (evt: KeyboardEvent): void => {
     if (evt.isComposing || evt.ctrlKey || evt.metaKey || evt.altKey || evt.shiftKey) return;
     if (evt.key !== 'Enter' && evt.key !== 'Escape') return;
+    // The title of the note and its properties scroll with the text, and have their own Enter.
+    const target = evt.target as HTMLElement;
+    const inBar = dom.contains(target);
+    if (!inBar && (!view.contentDOM.contains(target) || target.closest('input, textarea, select'))) return;
+    if (inBar && evt.key === 'Enter') return;
     evt.preventDefault();
     evt.stopPropagation();
+    // A key held down since before the changes were shown is not an answer to them.
+    if (evt.repeat) return;
     if (evt.key === 'Enter') apply(view, options);
     else close(view);
   };
   const clear = keepClear(dom);
 
-  // Some changes cannot be seen in their place: a table drawn as a table, a folded section, the rest of a long note.
-  open = hasUnseen(view);
+  open = inTable(view.state, view.state.field(offerField));
   draw(view.state);
   return {
     dom, top: false,
     mount: () => {
       clear.mount();
       view.scrollDOM.addEventListener('keydown', keys, true);
+      dom.addEventListener('keydown', keys);
+      openIfUnseen();
     },
     destroy: () => {
       clear.destroy();
       view.scrollDOM.removeEventListener('keydown', keys, true);
     },
     update: (update) => {
-      if (update.transactions.some((tr) => tr.effects.some((e) => e.is(setOffer)))) draw(update.state);
+      if (!update.transactions.some((tr) => tr.effects.some((e) => e.is(setOffer)))) return;
+      const before = shown;
+      draw(update.state);
+      if (shown !== before) openIfUnseen();
     },
   };
 }
 
-function hasUnseen(view: EditorView): boolean {
+/** Whether any of the changes is out of sight. Only to be called while measuring. */
+function hasUnseen(view: EditorView, dom: HTMLElement): boolean {
   const offer = view.state.field(offerField);
   if (!offer) return false;
+  const { top } = view.scrollDOM.getBoundingClientRect();
+  const bottom = Math.min(view.scrollDOM.getBoundingClientRect().bottom, dom.getBoundingClientRect().top);
   return offer.readings[offer.index].changes.some((change) => {
-    const { from, to } = view.state.doc.line(change.line + 1);
-    return !view.visibleRanges.some((r) => from >= r.from && to <= r.to);
-  }) || inTable(view.state, offer);
+    const { from } = view.state.doc.line(change.line + 1);
+    if (!view.visibleRanges.some((r) => from >= r.from && from <= r.to)) return true;
+    const at = view.coordsAtPos(from + smallestChange(change.before, change.after).from);
+    return !at || at.top < top || at.bottom > bottom;
+  });
 }
 
 function drawList(list: HTMLElement, view: EditorView, offer: Offer): void {
@@ -345,15 +392,15 @@ function drawList(list: HTMLElement, view: EditorView, offer: Offer): void {
 
 class Watcher {
   private timer: number | null = null;
+  /** Corrections already offered and not taken: an answer, even if it was no answer. */
   private readonly dismissed = new Set<string>();
 
   constructor(private readonly view: EditorView, private readonly options: ExampleOptions) {}
 
-  dismiss(key: string): void {
-    this.dismissed.add(key);
-  }
-
   update(update: ViewUpdate): void {
+    const gone = update.startState.field(offerField);
+    if (gone && !update.state.field(offerField)
+      && update.transactions.some((tr) => typed(tr) || tr.effects.some((e) => e.is(setOffer)))) this.dismissed.add(gone.key);
     if (update.startState.field(watchField) === update.state.field(watchField)) return;
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
@@ -416,6 +463,6 @@ const openBar = (view: EditorView): Panel => bar(view, view.state.field(settings
 function openLabel(view: EditorView): Panel {
   const dom = createDiv({ cls: 'text-format-example-bar is-label' });
   const offer = view.state.field(offerField);
-  if (offer) drawLabel(dom, view, offer.readings[0].changes.length, offer.key);
+  if (offer) drawLabel(dom, view, offer.readings[0].changes.length);
   return { dom, ...keepClear(dom) };
 }

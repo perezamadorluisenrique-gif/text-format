@@ -58,9 +58,12 @@ export function findOffer(state: EditorState, asked: boolean, budget = asked ? 1
   if (!last || unfinished(last.before, last.after)) return null;
   if (!asked && state.doc.lines > MAX_LINES) return null;
   const lines = state.doc.toString().split('\n');
+  const end = performance.now() + budget;
   // Three corrections say more than one, if they are the same correction.
   for (let n = Math.min(3, examples.length); n >= 1; n--) {
-    const readings = learn(lines, examples.slice(-n), { budget });
+    // All the tries share the time, and the last one always has some left.
+    const left = Math.max(1, end - performance.now());
+    const readings = learn(lines, examples.slice(-n), { budget: n > 1 ? left / 2 : left });
     if (readings.length === 0) continue;
     if (!asked && !readings[0].hint) return null;
     return {

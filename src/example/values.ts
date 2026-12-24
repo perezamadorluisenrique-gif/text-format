@@ -76,7 +76,7 @@ interface DatePiece {
   text: string;
 }
 
-const NUMERIC_DATE = /(\d{4}|\d{1,2})([/\-.])(\d{1,2})\2(\d{4}|\d{2})/g;
+const NUMERIC_DATE = /(\d{4}|\d{1,2})([/\-.])(\d{1,2})\2(\d{4}|\d{1,2})/g;
 
 function daysIn(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -118,7 +118,7 @@ function readNumeric(text: string, reading: string): Spellings | null {
   if (!match || match[0].length !== text.length) return null;
   const [, a, , b, c] = match;
   if (reading === 'ymd') return a.length === 4 && c.length <= 2 ? dateSpellings(Number(a), Number(b), Number(c)) : null;
-  if (a.length === 4) return null;
+  if (a.length === 4 || c.length === 1) return null;
   return reading === 'dmy'
     ? dateSpellings(fullYear(c), Number(b), Number(a))
     : dateSpellings(fullYear(c), Number(a), Number(b));
@@ -142,7 +142,12 @@ function namedDate(): RegExp {
   return namedCache;
 }
 
+/** `2024年3月12日`. */
+const SIGNED_DATE = /(\d{4})年(\d{1,2})月(\d{1,2})日/g;
+
 function readNamed(text: string): Spellings | null {
+  const signed = new RegExp(`^${SIGNED_DATE.source}$`).exec(text);
+  if (signed) return dateSpellings(Number(signed[1]), Number(signed[2]), Number(signed[3]));
   const match = namedDate().exec(text);
   if (!match || match[0].length !== text.length) return null;
   const day = parseInt(match[1] ?? match[5], 10);
@@ -197,12 +202,16 @@ function readNumber(text: string, reading: string): Spellings | null {
   const integer = groups.join('');
   if (integer.length > 1 && integer.startsWith('0')) return null;
   const tail = (mark: string): string => (fraction === undefined ? '' : mark + fraction);
+  // 2024 is a year before it is two thousand and twenty-four; nine digits are a telephone.
+  const quantity = groups.length > 1 || fraction !== undefined || (integer.length < 9 && !/^(?:19\d\d|20\d\d)$/.test(integer));
   return {
     plain: integer + tail('.'),
     'plain-comma': integer + tail(','),
+    ...(!quantity ? {} : {
     grouped: group(integer, ',') + tail('.'),
     'grouped-dot': group(integer, '.') + tail(','),
     'grouped-space': group(integer, ' ') + tail(','),
+    }),
   };
 }
 
@@ -236,7 +245,8 @@ function caseless(source: string): string {
 }
 
 function isWordChar(char: string | undefined): boolean {
-  return char !== undefined && /[\p{L}\p{N}]/u.test(char);
+  // Japanese and Chinese put no space around a date.
+  return char !== undefined && char < '\u3000' && /[\p{L}\p{N}]/u.test(char);
 }
 
 // --- Addresses -------------------------------------------------------------
@@ -280,6 +290,13 @@ export function findValues(text: string): Value[] {
     if (/[/\-.]\d/.test(text.slice(from + m[0].length, from + m[0].length + 2))) continue;
     if (from > 1 && /\d[/\-.]/.test(text.slice(from - 2, from))) continue;
     found.push({ type: 'date', from, to: from + m[0].length, source: numericSource(numericPieces(m)), readings });
+  }
+
+  for (const m of all(SIGNED_DATE, text)) {
+    const to = m.index + m[0].length;
+    if (readNamed(m[0]) !== null && !/\d/.test(text[m.index - 1] ?? '')) {
+      found.push({ type: 'date', from: m.index, to, source: SIGNED_DATE.source.replace(/[()]/g, ''), readings: ['named'] });
+    }
   }
 
   for (const m of all(namedDate(), text)) {

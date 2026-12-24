@@ -74,6 +74,10 @@ function touched(changes: ChangeSet, old: Text, doc: Text): number | 'none' | 'm
   return changed.length === 0 ? 'none' : changed.length === 1 ? old.line(changed[0]).from : 'many';
 }
 
+/** Whether the user wrote something: not another plugin, and not a table lining up its bars. */
+export const typed = (tr: Transaction): boolean =>
+  tr.docChanged && tr.annotation(Transaction.userEvent) !== undefined && touched(tr.changes, tr.startState.doc, tr.state.doc) !== 'none';
+
 function next(watch: Watch, tr: Transaction): Watch {
   // `set` is Obsidian putting in the text of a file that changed outside: a sync, or another app.
   if (tr.effects.some((e) => e.is(applied)) || tr.isUserEvent('set') || tr.isUserEvent('undo') || tr.isUserEvent('redo')) return NONE;

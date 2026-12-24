@@ -55,8 +55,18 @@ export interface Evidence {
   reshapes: boolean;
   /** A comma, a full stop or a space: too little to call it a pattern. */
   slight: boolean;
-  /** The text replaced is a name, a code or a phrase, not an everyday word. */
+  /** The text replaced is a code or an address, not everyday words. */
   special: boolean;
+  /** The text replaced is a misspelling of the text typed. */
+  typo: boolean;
+  /** A figure was typed or lost: another time, another price, not another way of writing it. */
+  figure: boolean;
+  /** Words went away. */
+  drops: boolean;
+  /** What was taken away had a bracket, a comma or a dash at one end. */
+  bounded: boolean;
+  /** A plain number got separators: it may as well be a year, a postcode or an invoice. */
+  grouped: boolean;
 }
 
 export interface LearnOptions {
@@ -79,7 +89,8 @@ interface Token {
   to: number;
 }
 
-const TOKEN = /([\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*)|(\d+)|([ \t\u00a0]+)|(?:\*\*|__|\[\[|\]\]|==|~~|\]\(|:\/\/|[^])/gu;
+/** 田中さん is a name and an ending: where there are no spaces, a change of script is the edge of a word. */
+const TOKEN = /([\p{Script=Han}々〆]+|\p{Script=Hiragana}+|[\p{Script=Katakana}ー]+|[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*)|(\d+)|([ \t\u00a0]+)|(?:\*\*|__|\[\[|\]\]|==|~~|\]\(|:\/\/|[^])/gu;
 
 function tokenize(text: string): Token[] {
   const out: Token[] = [];
@@ -94,10 +105,24 @@ function tokenize(text: string): Token[] {
 const escape = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 const isWordChar = (char: string | undefined): boolean => char !== undefined && /[\p{L}\p{M}\p{N}_]/u.test(char);
 
+function script(char: string): string {
+  if (char < '\u3000') return /\p{N}/u.test(char) ? 'digit' : isWordChar(char) ? 'letter' : '';
+  return /[\p{Script=Han}々〆]/u.test(char) ? 'han' : /\p{Script=Hiragana}/u.test(char) ? 'hiragana' :
+    /[\p{Script=Katakana}ー]/u.test(char) ? 'katakana' : isWordChar(char) ? 'letter' : '';
+}
+/** Two characters of one word: a cut between them leaves half a word on each side. */
+function glued(a: string | undefined, b: string | undefined, digits = true): boolean {
+  if (a === undefined || b === undefined || !isWordChar(a) || !isWordChar(b)) return false;
+  const [x, y] = [script(a), script(b)];
+  return x === y || (digits && (x === 'digit' || y === 'digit') && (x === 'letter' || y === 'letter'));
+}
+
 // --- What the user may have done to a copied piece -------------------------
 
 const strip = (text: string): string => text.normalize('NFD').replace(/\p{M}+/gu, '').normalize('NFC');
 const capital = (word: string): string => {
+  // iPhone, eBay: small on purpose.
+  if (/^\p{Ll}\p{Lu}/u.test(word)) return word;
   const [first = '', ...rest] = Array.from(word);
   return first.toUpperCase() + rest.join('');
 };
@@ -128,6 +153,24 @@ const RECASTS = {
 } as const;
 type Recast = keyof typeof RECASTS;
 const RECAST_NAMES = Object.keys(RECASTS) as Recast[];
+const KEEPS_ORDER = new Set<Recast>(['lower', 'upper', 'title', 'words', 'small', 'capital', 'sentence']);
+
+/** Capitals change in the words, not in a link, an address or code between them. Null when it cannot be done. */
+function recast(name: Recast, text: string): string | null {
+  const spans = name === 'same' ? [] : spansOf(text);
+  if (spans.length === 0) return RECASTS[name](text);
+  if (!KEEPS_ORDER.has(name)) return null;
+  let out = '';
+  let last = 0;
+  for (const span of [...spans, { from: text.length, to: text.length }]) {
+    const words = text.slice(last, span.from);
+    // Only the first words of a sentence start with a capital.
+    const inside = last === 0 ? name : name === 'capital' ? 'same' : name === 'sentence' ? 'lower' : name;
+    out += RECASTS[inside](words) + text.slice(span.from, span.to);
+    last = span.to;
+  }
+  return out;
+}
 
 // --- Explaining the new text -----------------------------------------------
 
@@ -186,8 +229,8 @@ function explain(
       if (!target.startsWith(text, p)) continue;
       const to = p + text.length;
       // A copied word is a whole word: `an` is not a piece of `and`.
-      if (isWordChar(text[0]) && isWordChar(target[p - 1]) && !(padded && /^\d$/.test(target[p - 1])) && piece.type !== 'value') continue;
-      if (isWordChar(text[text.length - 1]) && isWordChar(target[to]) && piece.type !== 'value') continue;
+      if (glued(target[p - 1], text[0], false) && !(padded && /^\d$/.test(target[p - 1])) && piece.type !== 'value') continue;
+      if (glued(text[text.length - 1], target[to], false) && piece.type !== 'value') continue;
       // `a` left of `an` is not its initial; the `J` of `J. Smith` is.
       if (piece.type === 'copy' && piece.recast.startsWith('initial') && !initials && target[to] !== '.') continue;
       edges[p].push({ to, cost, piece });
@@ -211,13 +254,16 @@ function explain(
       if (last.kind === 'space' || words === 0) continue;
       const text = body.slice(tokens[a].from, last.to);
       const inside = a >= i && b <= j;
-      const base = inside ? 1 : 2;
+      // Part of a date is better read as a date: every piece of it that is copied as text counts against.
+      const parted = values.some((v) => v.type === 'date' && v.from < last.to && v.to > tokens[a].from &&
+        !(tokens[a].from <= v.from && last.to >= v.to));
+      const base = (inside ? 1 : 2) + (parted ? 2 : 0);
       const seen = new Set<string>();
       for (const name of RECAST_NAMES) {
         const first = name === 'initial' || name === 'initial-upper';
         if (first && (b - a !== 1 || last.kind !== 'word')) continue;
-        const text2 = RECASTS[name](text);
-        if (seen.has(text2)) continue;
+        const text2 = recast(name, text);
+        if (text2 === null || seen.has(text2)) continue;
         seen.add(text2);
         const cost = first ? (initials ? 1.4 : base + 2.2) : base + (name === 'same' ? 0 : 0.8);
         offer(text2, cost, { type: 'copy', a, b, recast: name }, !dated(tokens[a].from));
@@ -284,6 +330,7 @@ function explain(
         const { piece } = edge;
         if (piece.type === 'value' && state.pieces.some((q) =>
           q.type === 'value' && q.value === piece.value && q.reading !== piece.reading)) continue;
+        if (piece.type === 'value' && !continuesDate(state.pieces, piece, values)) continue;
         // A digit typed against a date is not part of the date.
         if ((piece.type === 'value' && last?.type === 'typed' && /\d$/.test(last.text)) ||
           (piece.type === 'typed' && last?.type === 'value' && /^\d/.test(piece.text))) continue;
@@ -305,11 +352,22 @@ function explain(
     // Half of a date copied and half typed: the month typed is the month that was there, written otherwise.
     const halved = state.pieces.some((p) => p.type === 'typed' && /\d/.test(p.text)) &&
       state.pieces.some((p) => p.type === 'copy' && values.some((_, i) => cuts(p, i)));
-    out.push({ ...state, cost: state.cost + oddity(state.pieces) + (halved ? 4 : 0) });
+    out.push({ ...state, cost: state.cost + oddity(state.pieces, values, body) + (halved ? 4 : 0) });
     if (out.length >= KEEP) break;
   }
   const least = Math.min(...out.map((e) => e.cost));
   return out.filter((e) => e.cost <= least + 3);
+}
+
+/** `D`, `M` or `Y`, also for a month by its name. */
+const partOf = (spelling: string): string => (/-(?:long|short)-/.test(spelling) ? 'M' : spelling[0]);
+
+/** Nobody writes the same part of a date twice, nor the day between the year and the month. */
+function continuesDate(pieces: Piece[], piece: Piece & { type: 'value' }, values: Value[]): boolean {
+  if (values[piece.value].type !== 'date') return true;
+  const parts = pieces.flatMap((p) => (p.type === 'value' && p.value === piece.value ? [partOf(p.spelling)] : []));
+  const part = partOf(piece.spelling);
+  return !parts.includes(part) && !(part === 'D' && parts.length === 1 && parts[0] === 'Y');
 }
 
 /**
@@ -317,17 +375,35 @@ function explain(
  * the date tells which was meant: digits are padded alike, and a day next to
  * a month's name is not padded.
  */
-function oddity(pieces: Piece[]): number {
+function oddity(pieces: Piece[], values: Value[], body: string): number {
   const spellings = pieces.flatMap((p) => (p.type === 'value' ? [p.spelling] : []));
   // Nobody writes the same part twice.
-  const twice = new Set(spellings.map((s) => s[0])).size < spellings.length ? 4 : 0;
+  const twice = new Set(spellings.map(partOf)).size < spellings.length ? 4 : 0;
   // Half a date read, half typed by hand: the 12 typed is the 12 that was there.
   const mixed = spellings.length > 0 && pieces.some((p) => p.type === 'typed' && /\d/.test(p.text)) ? 4 : 0;
   const named = spellings.some((s) => s.includes('-long-') || s.includes('-short-'));
   const bare = spellings.filter((s) => s === 'D' || s === 'M').length;
   const padded = spellings.filter((s) => s === 'DD' || s === 'MM').length;
-  if (named) return twice + mixed + padded * 0.1;
-  return twice + mixed + (bare > 0 && padded > 0 ? 4 : bare * 0.05);
+  // `2:30 PM` typed by hand from 14:30: the PM comes from the hour.
+  const half = pieces.some((p) => p.type === 'typed' && /^\s?[ap]\.?m/i.test(p.text)) && spellings.some((s) => s[0] === 'h') ? 4 : 0;
+  if (named) return twice + mixed + padded * 2.5;
+  const disorder = misordered(pieces, values, body);
+  return twice + mixed + half + disorder + (bare > 0 && padded > 0 ? 4 : bare * 0.05);
+}
+
+/** After a year comes the month, always. Otherwise the day and the month stay in the order they were. */
+function misordered(pieces: Piece[], values: Value[], body: string): number {
+  const parts = pieces.filter((p) => p.type === 'value' && values[p.value].type === 'date') as (Piece & { type: 'value' })[];
+  const at = (pattern: RegExp): number => parts.findIndex((p) => pattern.test(p.spelling));
+  const [year, month, day] = [at(/^Y/), at(/^MM?$/), at(/^DD?$/)];
+  if (month === -1 || day === -1) return 0;
+  if (year !== -1 && year < month && year < day) return 0;
+  const { reading, value } = parts[day];
+  const spelled = readValue('date', body.slice(values[value].from, values[value].to), reading);
+  if (!spelled || spelled.D !== spelled.M || reading === 'named') return 0;
+  // Out of 2024-12-12 either may come first, but with dots it is the day.
+  if (reading === 'ymd') return day < month || !pieces.some((p) => p.type === 'typed' && p.text === '.') ? 0 : 2.5;
+  return (reading === 'dmy') === (day < month) ? 0 : 2.5;
 }
 
 // --- Rules -----------------------------------------------------------------
@@ -446,18 +522,21 @@ export function runBody(rule: BodyRule, body: string, ordinal: number, spans = s
   let out = '';
   let last = 0;
   let changed = false;
+  // Past a whole character: from the middle of an emoji, the expression would step back and find it again for ever.
+  const past = (index: number): number => index + ((body.codePointAt(index) ?? 0) > 0xffff ? 2 : 1);
+  let reached = -1;
   for (let m = re.exec(body); m; m = re.exec(body)) {
+    if (m.index < reached) return null;
+    reached = m.index;
     const left = m[1].length;
     const from = m.index + left;
     const to = m.index + m[0].length;
     const text = body.slice(from, to);
     const again = (): void => {
-      // Past a whole character: half of an emoji would be read as all of it again.
-      re.lastIndex = m.index + ((body.codePointAt(m.index) ?? 0) > 0xffff ? 2 : 1);
+      re.lastIndex = past(m.index);
     };
     // `an` is not in `and`, nor `*` in `**`.
-    if (text !== '' && ((isWordChar(text[0]) && isWordChar(body[from - 1])) ||
-      (isWordChar(text[text.length - 1]) && isWordChar(body[to])) ||
+    if (text !== '' && (glued(body[from - 1], text[0]) || glued(text[text.length - 1], body[to]) || cutsWord(m) ||
       (/[*_~=`]/.test(text[0]) && text[0] === body[from - 1]) ||
       (/[*_~=`]/.test(text[text.length - 1]) && text[text.length - 1] === body[to]))) {
       again();
@@ -477,9 +556,20 @@ export function runBody(rule: BodyRule, body: string, ordinal: number, spans = s
     last = to;
     if (piece !== text) changed = true;
     if (!rule.every) break;
-    if (m[0] === '') re.lastIndex++;
+    if (m[0] === '') re.lastIndex = past(m.index);
   }
   return changed ? out + body.slice(last) : null;
+}
+
+/** Whether two stretches of the match meet in the middle of a word or a number. */
+function cutsWord(m: RegExpExecArray): boolean {
+  let last = '';
+  for (let g = 2; g < m.length; g++) {
+    if (m[g] === '') continue;
+    if (last !== '' && glued(last, m[g][0], false)) return true;
+    last = m[g][m[g].length - 1];
+  }
+  return false;
 }
 
 function write(rule: BodyRule, m: RegExpExecArray, ordinal: number, before: string, after: string): string | null {
@@ -488,7 +578,9 @@ function write(rule: BodyRule, m: RegExpExecArray, ordinal: number, before: stri
     if (part.type === 'typed') {
       parts.push({ text: part.text, typed: true });
     } else if (part.type === 'copy') {
-      parts.push({ text: RECASTS[part.recast](part.groups.map((g) => m[g]).join('')), typed: false });
+      const text = recast(part.recast, part.groups.map((g) => m[g]).join(''));
+      if (text === null) return null;
+      parts.push({ text, typed: false });
     } else if (part.type === 'value') {
       const spellings = readValue(part.valueType, m[part.group], part.reading);
       const text = spellings?.[part.spelling];
@@ -641,6 +733,23 @@ function slides(old: Token[], fresh: Token[]): { i: number; j: number; k: number
   return out;
 }
 
+/** The change with all of the dates and numbers it is a part of: `5.5.` to `05.05.` says nothing without the year. */
+function wholeValues(
+  { i, j, k, l }: { i: number; j: number; k: number; l: number }, old: Token[], values: Value[],
+): { i: number; j: number; k: number; l: number } | null {
+  const from = old[i]?.from ?? Infinity;
+  const to = j > i ? old[j - 1].to : from;
+  let left = 0;
+  let right = 0;
+  for (const value of values) {
+    const touches = j > i ? value.from < to && value.to > from : value.from < from && value.to > from;
+    if (!touches || !['date', 'time', 'number'].includes(value.type)) continue;
+    while (i - left > 0 && old[i - left].from > value.from) left++;
+    while (j + right < old.length && old[j + right].to <= value.to) right++;
+  }
+  return left + right === 0 ? null : { i: i - left, j: j + right, k: k - left, l: l + right };
+}
+
 /** What carries meaning, as opposed to marks: letters, digits and pictures. */
 const CONTENT = /[\p{L}\p{N}\p{Extended_Pictographic}]/gu;
 
@@ -657,7 +766,9 @@ function* candidates(example: Case): Generator<Candidate> {
 
   yield* uniform(body, example.after, old, fresh, spans);
 
-  for (const { i, j, k, l } of slides(old, fresh)) {
+  const ranges = slides(old, fresh);
+  const whole = wholeValues(ranges[0], old, values);
+  for (const { i, j, k, l } of whole ? [whole, ...ranges] : ranges) {
     const target = k === l ? '' : example.after.slice(fresh[k].from, fresh[l - 1].to);
     // A rewritten paragraph is writing, not a correction to repeat.
     if (target.length > MAX_TARGET || j - i > MAX_TOKENS) continue;
@@ -758,16 +869,16 @@ function* describeAll(
 
   if (typed > MAX_TYPED) return;
 
-  const lefts = leftSides(body, old, lo);
-  const rights = rightSides(old, hi);
+  const lefts = leftSides(body, old, lo, hi === lo);
+  const rights = rightSides(old, hi, hi === lo);
   const after = old[hi];
   const deleted = stretches.filter((s) => s.gone && !s.used && old.slice(s.a, s.b).some((t) => t.kind !== 'space'));
   const goneWords = deleted.some((s) => old.slice(s.a, s.b).some((t) => t.kind === 'word' || t.kind === 'digits'));
   const gone = deleted.map((s) => body.slice(old[s.a].from, old[s.b - 1].to)).join(' ').trim();
   const seen = new Set<string>();
 
-  // Inside a link or a piece of code only the very same text is the same thing.
-  const levels = inside === '' ? LEVELS : LEVELS.slice(0, 1);
+  // Inside a link or a piece of code only the very same text is the same thing, unless part of the link is copied.
+  const levels = inside === '' || (inside === 'link' && pieces.some((p) => p.type === 'copy')) ? LEVELS : LEVELS.slice(0, 1);
   for (const copied of levels) {
     for (const dropped of levels) {
       if (!goneWords && dropped > 0 && deleted.length > 0) continue;
@@ -824,7 +935,7 @@ interface Side {
 }
 
 /** What may be asked of the text before the match. */
-function leftSides(body: string, old: Token[], lo: number): Side[] {
+function leftSides(body: string, old: Token[], lo: number, inserted: boolean): Side[] {
   const out: Side[] = [];
   if (lo === 0) return [{ type: 'start', source: '(^)', cost: 0, marks: false }, { type: 'none', source: '()', cost: 0.15, marks: false }];
   const gap = old[lo - 1]?.kind === 'space';
@@ -838,18 +949,26 @@ function leftSides(body: string, old: Token[], lo: number): Side[] {
     }
     if (mark.text !== CELL) out.push({ type: 'mark', source: `(${text}${space})`, cost: 0.05, marks: true });
   }
+  if (gap && inserted) out.push({ type: 'space', source: '( )', cost: 0.12, marks: false });
   out.push({ type: 'none', source: '()', cost: 0.15, marks: false });
   return out;
 }
 
 /** What may be asked of the text after it. */
-function rightSides(old: Token[], hi: number): Side[] {
+function rightSides(old: Token[], hi: number, inserted: boolean): Side[] {
   if (hi === old.length) return [{ type: 'end', source: '(?=\\s*$)', cost: 0, marks: false }, { type: 'none', source: '', cost: 0.15, marks: false }];
   const gap = old[hi].kind === 'space';
   const mark = old[gap ? hi + 1 : hi];
   const out: Side[] = [];
   if (mark?.kind === 'mark') out.push({ type: 'mark', source: `(?=${gap ? ' +' : ''}${escape(mark.text)})`, cost: 0.05, marks: true });
   if (gap) out.push({ type: 'space', source: '(?= )', cost: 0.12, marks: false });
+  if (inserted && old[hi].kind === 'digits') {
+    // `v` goes before `1.2.3`, not before any 1.
+    let end = hi;
+    while (end < old.length && (old[end].kind === 'digits' || (/^[.\-/:]$/.test(old[end].text) && old[end + 1]?.kind === 'digits'))) end++;
+    const run = old.slice(hi, end).map((t) => (t.kind === 'digits' ? '\\d+' : escape(t.text))).join('');
+    out.push({ type: 'mark', source: `(?=${run}(?![\\d]))`, cost: 0.05, marks: end - hi > 1 });
+  }
   out.push({ type: 'none', source: '', cost: 0.15, marks: false });
   return out;
 }
@@ -932,6 +1051,8 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
   const done = new Set(examples.map((e) => e.line));
   // A correction that took no word away never takes one from another line.
   const keepsWords = !examples.some((e) => losesWords(e.before, e.after));
+  // Nor a figure: in 12/12/2024 nothing tells the day from the month, and the day written twice looks the same.
+  const keepsFigures = !examples.some((e) => losesFigures(e.before, e.after));
   const ordinals = new Map<number, number>();
   const counts = new Map<string, number>();
   note.forEach((line, i) => {
@@ -1026,6 +1147,8 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
     let inGroup = 0;
     let stopped = false;
     let destroys = false;
+    // 15:00 becomes 3:00 PM without losing anything.
+    const tellsTime = rule.body?.output.some((o) => o.type === 'value' && o.valueType === 'time') ?? false;
     note.forEach((line, i) => {
       if (destroys) return;
       if (stopped || (i % 64 === 63 && now() > deadline + 200)) {
@@ -1036,12 +1159,16 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
       const after = runRule(rule, original[i], line, ordinalOf(i));
       if (after === null) return;
       if (keepsWords && losesWords(original[i], after)) destroys = true;
+      if (keepsFigures && !tellsTime && losesFigures(original[i], after)) destroys = true;
+      if (home.kind === 'property' && !safeProperty(original[i], after, last)) return;
       changes.push({ line: i, before: original[i], after });
       if (line.group === home.group) inGroup++;
     });
     // Half a list is worse than none.
     if (stopped) break;
     if (destroys || changes.length === 0) continue;
+    const gone = candidate?.gone ?? '';
+    const came = rule.body?.output.map((o) => (o.type === 'typed' ? o.text : '')).join('') ?? '';
     const why: Evidence = {
       examples: examples.length, changes: changes.length, coverage: near.length === 0 ? 0 : inGroup / near.length, kind: home.kind,
       typed: candidate?.typed ?? 0, literal: candidate?.literal ?? false, anchored: candidate?.anchored ?? false,
@@ -1049,8 +1176,13 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
       value: rule.body?.output.some((o) => o.type === 'value') ?? false,
       removes: candidate?.removes ?? false, reshapes: candidate?.reshapes ?? false,
       slight: isSlight(last.before, last.after),
-      special: /[\p{L}\p{N}]/u.test(candidate?.gone ?? '') && !/^[\p{Ll}'’]+$/u.test(candidate?.gone ?? '') &&
-        !/^\p{Lu}?[\p{Ll}'’]+$/u.test(candidate?.gone ?? '') || /.\p{Lu}[\p{Ll}]/u.test(` ${candidate?.gone ?? ''}`),
+      special: /\p{L}/u.test(gone) && /[^\p{L}\s'’.,;:!?]/u.test(gone.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')),
+      typo: isTypo(gone, came),
+      figure: /\d/.test(came) || (last.after.match(/\d/g) ?? []).length < (last.before.match(/\d/g) ?? []).length &&
+        rule.body?.output.some((o) => o.type === 'value' && o.valueType === 'number') === true,
+      drops: losesWords(last.before, last.after) && !/\p{L}/u.test(came) && !rule.body?.output.some((o) => o.type === 'copy' && o.recast.startsWith('initial')),
+      bounded: /^\s*[^\p{L}\p{N}\s]|[^\p{L}\p{N}\s]\s*$/u.test(gone),
+      grouped: rule.body?.output.some((o) => o.type === 'value' && o.spelling.startsWith('grouped')) === true && !/[.,]\d{3}/.test(last.before),
     };
     // The same changes on fewer lines is not another reading: lines can be taken out one by one.
     const known = out.some((s) => {
@@ -1058,6 +1190,13 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
       return changes.every((c) => after.get(c.line) === c.after);
     });
     if (known) continue;
+    // 5/6 is May or June: with two answers for one line, it is the user who has to ask.
+    if (out[0]?.why.value) {
+      const first = new Map(out[0].changes.map((c) => [c.line, c.after]));
+      const missed = out[0].changes.length - changes.filter((c) => first.has(c.line)).length;
+      // Unless some other line can only be read one way: 25/6 is June for all of them.
+      if (missed === 0 && changes.some((c) => first.has(c.line) && first.get(c.line) !== c.after)) out[0].hint = false;
+    }
     out.push({
       changes, rule,
       why,
@@ -1068,18 +1207,39 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
   return out;
 }
 
-/** Whether some letter of the line is gone. Digits do not count: 2024-03-02 has two that 3/2/2024 has not. */
-function losesWords(before: string, after: string): boolean {
+/** Whether some letter of the line is gone. */
+const losesWords = (before: string, after: string): boolean => loses(before, after, /\p{L}/gu);
+
+/** Whether some digit is gone. Zeros do not count: 2024-03-02 has two that 3/2/2024 has not. */
+const losesFigures = (before: string, after: string): boolean => loses(before, after, /[1-9]/g);
+
+function loses(before: string, after: string, signs: RegExp): boolean {
   // Through capitals first, so that ß and SS are the same.
   const plain = (text: string): string => text.toUpperCase().toLowerCase();
   const left = new Map<string, number>();
   for (const char of plain(after)) left.set(char, (left.get(char) ?? 0) + 1);
-  for (const [letter] of plain(before).matchAll(/\p{L}/gu)) {
+  for (const [letter] of plain(before).matchAll(signs)) {
     const count = left.get(letter) ?? 0;
     if (count === 0) return true;
     left.set(letter, count - 1);
   }
   return false;
+}
+
+const PROPERTY = /^\s*(?:- +|[^\s:#][^:]*:(?: +|$))?/;
+const isText = (value: string): boolean => !/^(?:[\d.,:/TZ+-]+|true|false|yes|no|on|off|null|~|)$/i.test(value.trim());
+
+/**
+ * Whether a property still says something of the same kind: `title: "A: b"`
+ * needs its quotes, and a date is not a name to put between brackets.
+ */
+function safeProperty(before: string, after: string, example: Example): boolean {
+  const value = (line: string): string => line.replace(PROPERTY, '').trim();
+  const [old, fresh] = [value(before), value(after)];
+  if (isText(old) !== isText(value(example.before))) return false;
+  if (/^(["']).*\1$/.test(fresh)) return !fresh.slice(1, -1).includes(fresh[0]);
+  if (/^["']/.test(old) && !isText(fresh)) return false;
+  return !/^[[\]{}>|*&!%#`@,?"']|: |:$| #/.test(fresh) || (old === fresh);
 }
 
 function closest(list: number[], line: number, size: number): number[] {
@@ -1112,12 +1272,28 @@ function isSlight(before: string, after: string): boolean {
  * word elsewhere is right far too seldom to bring it up.
  */
 export function worthAHint(why: Evidence): boolean {
-  if (why.value) return true;
   if (why.examples >= 2) return !why.slight || why.coverage >= 0.5;
-  // From one line, only: a name or a code written another way, or a list whose lines nearly all have the same shape.
-  if (why.slight || why.marker || why.kind === 'heading') return false;
-  if (why.literal) return why.special || why.kind === 'table' || why.kind === 'code' || why.kind === 'property';
-  if (why.typed > 0) return false;
+  // From one line, only what is the same thing written another way, or a list whose lines nearly all have the same shape.
+  if (why.figure || (why.grouped && why.kind !== 'table')) return false;
+  if (why.value) return true;
+  if (why.slight || why.marker || why.kind === 'heading' || why.kind === 'property') return false;
+  if (why.literal) return why.typo || why.special;
+  if (why.typed > 0 || (why.drops && !why.bounded)) return false;
   if (why.structural) return why.coverage >= 0.6 && why.changes >= 2 && why.kind !== 'text';
   return why.reshapes;
+}
+
+/** `Goverment` and `Government`, `github` and `GitHub`; not `Monday` and `Sunday`, nor `apple` and `apples`. */
+function isTypo(before: string, after: string): boolean {
+  if (!/^[\p{L}'’ -]{4,}$/u.test(before) || !/^[\p{L}'’ -]{4,}$/u.test(after.trim())) return false;
+  const [a, b] = [before, after.trim()].map((text) => text.toLowerCase());
+  if (a === b) return true;
+  if (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a)) return false;
+  let start = 0;
+  while (a[start] === b[start]) start++;
+  let end = 0;
+  while (end < Math.min(a.length, b.length) - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  const [x, y] = [a.slice(start, a.length - end), b.slice(start, b.length - end)];
+  if (x.length === 2 && y.length === 2) return x[0] === y[1] && x[1] === y[0];
+  return Math.min(a.length, b.length) >= 5 && x.length <= 1 && y.length <= 1;
 }

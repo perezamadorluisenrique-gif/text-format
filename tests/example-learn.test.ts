@@ -157,7 +157,8 @@ test('one swapped word in prose is not worth a label; a date is', () => {
   assert.equal(hint(['Hello world', 'Bye world'], 'Hello, world'), false);
   assert.equal(hint(['- Hello world', '- Bye world', '- Hi world'], '- Hello, world'), false);
   assert.equal(hint(['- 3/12/2024 A', '- 3/25/2024 B'], '- 2024-03-12 A'), true);
-  assert.equal(hint(['We use GitHub', 'I like GitHub a lot'], 'We use GitLab'), true);
+  assert.equal(hint(['We use Github', 'I like Github a lot'], 'We use GitHub'), true);
+  assert.equal(hint(['We use GitHub', 'I like GitHub a lot'], 'We use GitLab'), false);
 });
 
 test('a correction that took no word away takes none from another line', () => {
@@ -176,8 +177,8 @@ test('no reading of a date is half copied and half typed', () => {
 
 test('out of time, nothing is brought up by itself', () => {
   let clock = 0;
-  const before = '- 3/12/2024 A';
-  const lines = ['- 2024-03-12 A', '- 3/25/2024 B'];
+  const before = '- Ana Ruiz: 3/12/2024 (a, b)';
+  const lines = ['- 2024-03-12, Ana Ruiz (a, b)', '- Bo Lee: 3/25/2024 (c, d)'];
   const run = (tick: number): boolean | undefined =>
     learn(lines, [{ line: 0, before, after: lines[0] }], { budget: 100, now: () => (clock += tick) })[0]?.hint;
   assert.equal(run(0), true);
