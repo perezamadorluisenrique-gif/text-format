@@ -4,7 +4,7 @@ The release workflow uses the section named after the version being released
 as the release description, so every version needs one. `npm version <x.y.z>`
 renames the `Unreleased` heading below to that version.
 
-## Unreleased
+## 0.11.0
 
 - New: repeat an edit. Correct one line by hand (a date, a name turned around, a label in bold, a row of a table) and a small label offers the same correction on the other lines that need it. Click it to see every change in place, leave lines out, and apply them all as one undo step. There is no pattern to write, and nothing changes until you accept.
 - New command "Repeat my last edit on similar lines" does the same at any time. Turn the label off with "Offer to repeat an edit".
