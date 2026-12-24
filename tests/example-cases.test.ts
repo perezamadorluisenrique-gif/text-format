@@ -185,7 +185,7 @@ test('a full stop, another bullet or another level of heading is not offered', (
   ['bullet', '- Milk', '* Milk', ['- Eggs', '- Jam'], ['* Eggs', '* Jam'], false],
   ['level', '## Milk', '### Milk', ['## Eggs', '## Jam'], ['### Eggs', '### Jam'], false],
   ['order in a heading', '## Ana Ruiz (Madrid)', '## Madrid: Ana Ruiz', ['## Bo Lee (Oslo)', '## Cy Fox (Rome)'], ['## Oslo: Bo Lee', '## Rome: Cy Fox'], false],
-  ['another year too', '- 3/25/2024 Rent', '- 2025-03-25 Rent', ['- 11/9/2024 Dentist'], ['- 2025-11-09 Dentist'], false],
+  ['another time too', '- 14:30 Tea', '- 2:45 PM Tea', ['- 15:10 Bus', '- 16:20 Gym'], ['- 3:45 PM Bus', '- 4:45 PM Gym'], false],
 ]));
 
 test('the twelfth of December says nothing about a line with one reading, and nothing is written twice', () => check([
