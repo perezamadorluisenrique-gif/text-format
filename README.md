@@ -50,7 +50,8 @@ is no pattern to write: the line you corrected is the pattern.
    put a label in bold, make `Ana Ruiz: Madrid` into `Ruiz, Ana (Madrid)`.
 2. When other lines of the note look like they need the same, a small label
    appears after yours: **Same fix on 12 more lines**. Ignore it, and it goes
-   away as you carry on and does not come back.
+   away as you carry on. Its **×** also keeps this note free of labels until
+   you open it again.
 3. **Click it** to see every change where it would happen, the old text struck
    through next to the new. Click a change to leave that line out.
 4. **Enter** (or **Apply**) makes them, **Escape** makes none. One undo takes
@@ -76,7 +77,8 @@ it never changes anything before you have seen it.
 waiting for the label, and also for the edits that get none: most of what you
 correct is about one line only (another day for a task, another name, a word
 less), so the label is kept for a new way of writing the same thing, for
-spelling, and for lists where nearly every line has the shape of yours. To have
+capitals such as `GitHub`, and for lists where nearly every line has the shape
+of yours. To have
 no label at all, turn off **Offer to repeat an edit** in the settings: the
 command still works.
 
@@ -86,7 +88,9 @@ correction of a date, a time or a word goes for the whole note, from the
 headings to the quotes; one that depends on the shape of the line goes only for
 the lines of the same list, table or block. A date such as `3/4/2024` is read
 the way your correction was; if that one could be read two ways too, there is no
-label, and the arrows of the command show both. Files changed by sync are never
+label, and the arrows of the command show both. No fix takes a word or a figure
+away from another line unless yours did, makes a date that does not exist, or
+moves a block id or the dates of a task from the end of their line. Files changed by sync are never
 learned from, nor what another plugin writes on a line you are not on.
 Everything is worked out on your device, from the note you have open.
 

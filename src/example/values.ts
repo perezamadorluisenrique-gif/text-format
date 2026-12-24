@@ -124,6 +124,11 @@ function readNumeric(text: string, reading: string): Spellings | null {
     : dateSpellings(fullYear(c), Number(a), Number(b));
 }
 
+/** `20240312`, with nothing between the parts. */
+const COMPACT_DATE = /(?:19|20)\d{6}/g;
+const readCompact = (text: string): Spellings | null =>
+  (/^\d{8}$/.test(text) ? dateSpellings(Number(text.slice(0, 4)), Number(text.slice(4, 6)), Number(text.slice(6))) : null);
+
 let namedCache: RegExp | null = null;
 
 /** `March 3, 2024`, `3 March`, `3 de marzo de 2024`, `Mar 3rd`. */
@@ -292,6 +297,11 @@ export function findValues(text: string): Value[] {
     found.push({ type: 'date', from, to: from + m[0].length, source: numericSource(numericPieces(m)), readings });
   }
 
+  for (const m of all(COMPACT_DATE, text)) {
+    const to = m.index + m[0].length;
+    if (readCompact(m[0]) !== null && free(m.index, to)) found.push({ type: 'date', from: m.index, to, source: '(?:19|20)\\d{6}', readings: ['compact'] });
+  }
+
   for (const m of all(SIGNED_DATE, text)) {
     const to = m.index + m[0].length;
     if (readNamed(m[0]) !== null && !/\d/.test(text[m.index - 1] ?? '')) {
@@ -350,5 +360,6 @@ function spell(type: Value['type'], text: string, reading: string): Spellings | 
   if (type === 'url') return readUrl(text);
   if (type === 'mail') return { mail: text, user: text.split('@')[0], domain: text.split('@')[1] ?? '' };
   if (type === 'number') return readNumber(text, reading);
+  if (reading === 'compact') return readCompact(text);
   return reading === 'named' ? readNamed(text) : readNumeric(text, reading);
 }

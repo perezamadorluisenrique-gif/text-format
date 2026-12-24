@@ -94,6 +94,8 @@ export function readNote(lines: readonly string[]): NoteLine[] {
   let section = 0;
   let comment = false;
   let table = 0;
+  let inList = false;
+  let indented = false;
 
   lines.forEach((line, i) => {
     const fixed = (kind: LineKind): NoteLine => ({ kind, prefix: '', body: line, group: kind });
@@ -125,6 +127,18 @@ export function readNote(lines: readonly string[]): NoteLine[] {
       table = i + 1;
       out.push(fixed('fixed'));
       return;
+    }
+
+    // Four spaces after a blank line are code too, unless the line belongs to an item of a list.
+    const above = lines[i - 1];
+    if (/^(?: {4}|\t)/.test(line) && !inList && (above === undefined || above.trim() === '' || indented)) {
+      out.push(fixed('code'));
+      indented = true;
+      return;
+    }
+    if (line.trim() !== '') {
+      indented = false;
+      if (!/^\s/.test(line)) inList = /^(?:[-*+]|\d{1,9}[.)])\s/.test(line);
     }
 
     const split = splitLine(line);

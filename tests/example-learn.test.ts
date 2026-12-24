@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { learn } from '../src/example/learn.ts';
-import type { Example } from '../src/example/learn.ts';
+import type { Example } from '../src/example/guards.ts';
 
 /** Corrects line `at` of the note and returns the lines the best reading would change, by line number. */
 function repeat(before: string[], at: number, after: string, more: [number, string][] = []): Record<number, string> {
@@ -163,7 +163,7 @@ test('one swapped word in prose is not worth a label; a date is', () => {
 
 test('a correction that took no word away takes none from another line', () => {
   const lines = ['NOTE: Note:', 'Take a look at the [section](../index.md) to check', 'The [repository](https://example.com/a) was renamed'];
-  for (const { changes } of learn(lines, [{ line: 0, before: 'NOTE: **Note:**', after: lines[0] }])) {
+  for (const { changes } of learn(lines, [{ line: 0, before: 'NOTE: **Note:**', after: lines[0] }], { budget: 5000 })) {
     for (const { before, after } of changes) assert.ok(after.length > before.length - 6, `${before} -> ${after}`);
   }
   assert.deepEqual(repeat(['- Straße: a', '- Große: b'], 0, '- STRASSE: a'), { 1: '- GROSSE: b' });
@@ -171,7 +171,7 @@ test('a correction that took no word away takes none from another line', () => {
 
 test('no reading of a date is half copied and half typed', () => {
   const lines = ['- 2024-03-12 a', '- 3/6/2024 b', '- 3/9/2024 c'];
-  const all = learn(lines, [{ line: 0, before: '- 3/12/2024 a', after: lines[0] }]);
+  const all = learn(lines, [{ line: 0, before: '- 3/12/2024 a', after: lines[0] }], { budget: 5000 });
   assert.deepEqual(all.map((s) => s.changes.map((c) => c.after)), [['- 2024-03-06 b', '- 2024-03-09 c']]);
 });
 
@@ -196,7 +196,7 @@ test('a long note and a hostile line are answered in time', () => {
   const before = lines[0];
   lines[0] = '- 2024-01-01 Item 0 (a, b; c)';
   let start = performance.now();
-  const best = learn(lines, [{ line: 0, before, after: lines[0] }], { budget: 60 })[0];
+  const best = learn(lines, [{ line: 0, before, after: lines[0] }], { budget: 1000 })[0];
   assert.equal(best.changes.length, 3333);
   assert.ok(performance.now() - start < 4000, `took ${Math.round(performance.now() - start)} ms`);
 

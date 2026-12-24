@@ -4,7 +4,7 @@
  */
 import { type ChangeSet, type EditorState, StateEffect, StateField, type Text, Transaction } from '@codemirror/state';
 
-import type { Example } from './learn.ts';
+import type { Example } from './guards.ts';
 
 /** An edit made by this feature itself: nothing to learn from it. */
 export const applied = StateEffect.define();

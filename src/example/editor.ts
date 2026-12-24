@@ -76,7 +76,7 @@ function apply(view: EditorView, options: ExampleOptions): void {
   const offer = view.state.field(offerField);
   if (!offer) return;
   const kept = keptChanges(offer);
-  const changes = kept.length === 0 ? null : editFor(view.state, kept);
+  const changes = kept.length === 0 || view.state.readOnly ? null : editFor(view.state, kept);
   if (!changes) {
     close(view);
     return;
@@ -117,7 +117,10 @@ function drawLabel(parent: HTMLElement, view: EditorView, count: number): void {
   const box = parent.createSpan({ cls: 'text-format-example-label' });
   const text = count === 1 ? t('example.hintOne') : t('example.hint', { count });
   button(box, 'text-format-example-open', text, t('example.open'), () => preview(view));
-  button(box, 'text-format-example-dismiss', '×', t('example.dismiss'), () => close(view));
+  button(box, 'text-format-example-dismiss', '×', t('example.dismiss'), () => {
+    view.plugin(watcher)?.hush();
+    close(view);
+  });
 }
 
 class LabelWidget extends WidgetType {
@@ -250,7 +253,8 @@ function keepClear(dom: HTMLElement): { mount: () => void; destroy: () => void }
       if (box.height === 0 || box.right <= bar.left || box.left >= bar.right || box.bottom <= bar.top) return;
       covered = Math.max(covered, bar.bottom - box.top);
     });
-    dom.setCssProps({ '--text-format-covered': `${Math.max(0, Math.ceil(covered))}px` });
+    // Not setCssProps: Obsidian 1.0 has no such thing.
+    dom.style.setProperty('--text-format-covered', `${Math.max(0, Math.ceil(covered))}px`);
   };
   return {
     mount: () => {
@@ -275,6 +279,7 @@ function bar(view: EditorView, options: ExampleOptions): Panel {
   const actions = row.createSpan({ cls: 'text-format-example-actions' });
   let open = false;
   let shown: Suggestion | null = null;
+  let moved = false;
   const listButton = button(actions, '', '', t('example.list'), () => {
     open = !open;
     shown = null;
@@ -328,6 +333,8 @@ function bar(view: EditorView, options: ExampleOptions): Panel {
     const inBar = dom.contains(target);
     if (!inBar && (!view.contentDOM.contains(target) || target.closest('input, textarea, select'))) return;
     if (inBar && evt.key === 'Enter') return;
+    // With the caret put somewhere else, Enter is a new line there.
+    if (evt.key === 'Enter' && moved) return;
     evt.preventDefault();
     evt.stopPropagation();
     // A key held down since before the changes were shown is not an answer to them.
@@ -352,6 +359,7 @@ function bar(view: EditorView, options: ExampleOptions): Panel {
       view.scrollDOM.removeEventListener('keydown', keys, true);
     },
     update: (update) => {
+      if (update.selectionSet && !update.docChanged) moved = true;
       if (!update.transactions.some((tr) => tr.effects.some((e) => e.is(setOffer)))) return;
       const before = shown;
       draw(update.state);
@@ -392,10 +400,16 @@ function drawList(list: HTMLElement, view: EditorView, offer: Offer): void {
 
 class Watcher {
   private timer: number | null = null;
+  private quiet = false;
   /** Corrections already offered and not taken: an answer, even if it was no answer. */
   private readonly dismissed = new Set<string>();
 
   constructor(private readonly view: EditorView, private readonly options: ExampleOptions) {}
+
+  /** The × is a clear answer: no more labels until the note is opened again. */
+  hush(): void {
+    this.quiet = true;
+  }
 
   update(update: ViewUpdate): void {
     const gone = update.startState.field(offerField);
@@ -414,7 +428,7 @@ class Watcher {
   private look(): void {
     this.timer = null;
     const { view } = this;
-    if (!this.options.hints() || view.state.readOnly) return;
+    if (this.quiet || !this.options.hints() || view.state.readOnly) return;
     if (view.composing) {
       this.timer = window.setTimeout(() => this.look(), PAUSE);
       return;
@@ -434,7 +448,7 @@ const watcher = ViewPlugin.define((view) => new Watcher(view, view.state.field(s
 /** For the command: shows the changes at once. False when there is nothing to repeat. */
 export function repeatLastEdit(view: EditorView): boolean {
   const current = view.state.field(offerField, false);
-  if (current === undefined) return false;
+  if (current === undefined || view.state.readOnly) return false;
   const offer = current?.stage === 'label' ? { ...current, stage: 'preview' as const } : findOffer(view.state, true);
   if (!offer) return false;
   view.dispatch({ effects: setOffer.of(offer) });
