@@ -14,7 +14,7 @@
  */
 import { CELL, type LineKind, type NoteLine, cells, readNote, rowBody, splitLine } from './lines.ts';
 import { type Example, type Span, judge, losesWords, spansOf } from './guards.ts';
-import { type Evidence, worthAHint } from './hint.ts';
+import { type Evidence, isLabelled, worthAHint } from './hint.ts';
 import { type Value, findValues, readValue } from './values.ts';
 
 export interface LineChange {
@@ -999,6 +999,8 @@ interface Scored {
   rule: Rule;
   score: number;
   candidate: Candidate | null;
+  /** Marks something else in a list whose correction marked a label. */
+  strays?: boolean;
 }
 
 /**
@@ -1081,6 +1083,8 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
     const rule: Rule = { ...base, body: null, portable: false, structural: true, marksOnly: false };
     if (fits(rule)) scored.push({ rule, score: 0, candidate: null });
   } else {
+    // Who marks "Budget:" is marking labels: a reading that marks the first word of a line without one is a worse reading.
+    const labels = column === -1 && !isLabelled(current.before) && isLabelled(current.after);
     const seen = new Set<string>();
     let tried = 0;
     for (const candidate of candidates(current)) {
@@ -1096,16 +1100,23 @@ export function learn(lines: readonly string[], examples: readonly Example[], op
       if (!fits(rule)) continue;
       let changed = 0;
       let seenLines = 0;
+      let strays = false;
       const late = (): boolean => ++seenLines % 32 === 0 && now() > deadline;
-      for (const i of sample) if (late()) break; else if (runRule(rule, original[i], note[i], ordinalOf(i)) !== null) changed++;
+      for (const i of sample) {
+        if (late()) break;
+        const after = runRule(rule, original[i], note[i], ordinalOf(i));
+        if (after === null) continue;
+        changed++;
+        if (labels && !isLabelled(splitLine(after).body)) strays = true;
+      }
       if (!rule.structural || rule.portable) {
         for (const i of otherSample) if (late()) break; else if (applies(rule, note[i], home) && runRule(rule, original[i], note[i], ordinalOf(i)) !== null) changed++;
       }
       if (changed === 0) continue;
-      scored.push({ rule, candidate, score: changed });
+      scored.push({ rule, candidate, score: changed, strays });
     }
     const most = Math.max(1, ...scored.map((s) => s.score));
-    for (const s of scored) s.score = (4 * s.score) / most - (s.candidate?.cost ?? 0);
+    for (const s of scored) s.score = (4 * s.score) / most - (s.candidate?.cost ?? 0) - (s.strays ? 6 : 0);
   }
   scored.sort((a, b) => b.score - a.score);
 

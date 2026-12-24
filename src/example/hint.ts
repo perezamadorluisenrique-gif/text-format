@@ -67,9 +67,12 @@ function onlyMarks(before: string, after: string): boolean {
   return at === before.length;
 }
 
-/** `**Name**: text`, or a price that gets its sign: marks that say what every line of a list has. */
-const marksAPart = (before: string, after: string): boolean =>
-  /^(?:\*\*|__|\*|_|==|`|\[\[)[^:]+(?:(?:\*\*|__|\*|_|==|`|\]\]):|:(?:\*\*|__|\*|_|==)) *\S/.test(after) || /^[\d.,\s]+$/.test(before);
+/** `**Name**: text` or `**Name:** text`. */
+export const isLabelled = (text: string): boolean =>
+  /^(?:\*\*|__|\*|_|==|`|\[\[)[^:]+(?:(?:\*\*|__|\*|_|==|`|\]\]):|:(?:\*\*|__|\*|_|==)) *\S/.test(text);
+
+/** A label, or a price that gets its sign: marks that say what every line of a list has. */
+const marksAPart = (before: string, after: string): boolean => isLabelled(after) || /^[\d.,\s]+$/.test(before);
 
 /** Other capitals and nothing else; one word among others is about that word. */
 function recased(before: string, after: string): 'no' | 'little' | 'yes' {
