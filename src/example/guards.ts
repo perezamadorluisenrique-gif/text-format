@@ -70,11 +70,13 @@ function loses(before: string, after: string, signs: RegExp): boolean {
 
 // --- Dates -----------------------------------------------------------------
 
-const YEAR_FIRST = /(?<![\d./-])(?:19|20)\d\d([-/.])(\d{1,2})\1(\d{1,2})(?![\d./-]*\d)/g;
-const YEAR_LAST = /(?<![\d./-])(\d{1,2})([-/.])(\d{1,2})\2(?:19|20)\d\d(?![\d./-]*\d)/g;
+// The character before is part of the match on purpose: iPhones before iOS 16.4 cannot read a lookbehind,
+// and there one is enough to keep the whole plugin from loading.
+const YEAR_FIRST = /(?:^|[^\d./-])(?:19|20)\d\d([-/.])(\d{1,2})\1(\d{1,2})(?![\d./-]*\d)/g;
+const YEAR_LAST = /(?:^|[^\d./-])(\d{1,2})([-/.])(\d{1,2})\2(?:19|20)\d\d(?![\d./-]*\d)/g;
 
 /** A time with its half of the day: `2:15 PM`, and `14:15 PM`, which no clock tells. */
-const HALF_DAY = /(?<!\d)(\d{1,2})(?::\d\d){1,2}\s?[ap]\.?m\b/gi;
+const HALF_DAY = /(?:^|\D)(\d{1,2})(?::\d\d){1,2}\s?[ap]\.?m\b/gi;
 
 /** How many dates and times in the text are on no calendar and no clock: a month 21, a day 0. */
 function impossibleDates(text: string): number {
