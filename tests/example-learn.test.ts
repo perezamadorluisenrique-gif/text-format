@@ -205,3 +205,13 @@ test('a long note and a hostile line are answered in time', () => {
   learn([`**x** y ${long}`, long, long], [{ line: 0, before: `x y ${long}`, after: `**x** y ${long}` }], { budget: 60 });
   assert.ok(performance.now() - start < 4000, `took ${Math.round(performance.now() - start)} ms`);
 });
+
+test('a label marks labels, not the first word of a line that has none', () => {
+  const list = ['- Budget: 1,200', '- Next step: call them', '- Call the printer', '- Owner: Priya'];
+  assert.deepEqual(repeat(list, 0, '- **Budget:** 1,200'), { 1: '- **Next step:** call them', 3: '- **Owner:** Priya' });
+  assert.deepEqual(repeat(list, 0, '- **Budget**: 1,200'), { 1: '- **Next step**: call them', 3: '- **Owner**: Priya' });
+  assert.deepEqual(
+    repeat(['Budget: 1,200', 'Next step: call them', 'Call the printer', 'Owner: Priya'], 0, '**Budget:** 1,200'),
+    { 1: '**Next step:** call them', 3: '**Owner:** Priya' },
+  );
+});
