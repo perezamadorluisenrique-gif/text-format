@@ -215,3 +215,15 @@ test('a label marks labels, not the first word of a line that has none', () => {
     { 1: '**Next step:** call them', 3: '**Owner:** Priya' },
   );
 });
+
+test('a list without bullets gets the label when every line would change, and prose does not', () => {
+  const names = ['Ana Pérez', 'Bo Lindqvist', 'Luis Cruz', 'Mia Wong'];
+  const hint = (lines: string[], after: string): boolean => {
+    const now = [after, ...lines.slice(1)];
+    return learn(now, [{ line: 0, before: lines[0], after }], { budget: 5000 })[0]?.hint ?? false;
+  };
+  assert.equal(hint(names, 'Pérez, Ana'), true);
+  assert.equal(hint(names.slice(0, 3), 'Pérez, Ana'), false, 'two lines are not a list');
+  assert.equal(hint([...names, 'I met all of them last summer in Oslo.'], 'Pérez, Ana'), false, 'a sentence among them');
+  assert.equal(hint([...names, 'nobody', 'none'], 'Pérez, Ana'), false, 'lines that would not change');
+});

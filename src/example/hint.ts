@@ -33,6 +33,8 @@ export interface Evidence {
   came: string;
   before: string;
   after: string;
+  /** No line it would change is far longer than the corrected one: a list, not prose around it. */
+  alike: boolean;
   /** Words went away and none came. */
   drops: boolean;
 }
@@ -97,7 +99,8 @@ export function worthAHint(why: Evidence): boolean {
   if (why.literal) return cased === 'yes' || isCode(why.gone);
   if (why.typed > 0 || (why.drops && !isBounded(why.gone))) return false;
   if (onlyMarks(why.before, why.after) && !marksAPart(why.before, why.after)) return false;
-  if (why.structural) return why.coverage >= 0.6 && why.changes >= 2 && why.kind !== 'text';
+  // Plain lines may be prose: there, only when nearly every line would change the same way.
+  if (why.structural) return why.kind === 'text' ? why.alike && why.coverage >= 0.9 && why.changes >= 3 : why.coverage >= 0.6 && why.changes >= 2;
   return why.reshapes;
 }
 
