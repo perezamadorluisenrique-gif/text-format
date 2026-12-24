@@ -75,3 +75,160 @@
 .text-format-batch-diff { font-family: var(--font-monospace); font-size: var(--font-smaller); padding-left: 1.5em; white-space: pre-wrap; }
 .text-format-batch-before { color: var(--text-error); }
 .text-format-batch-after { color: var(--text-success); }
+
+/* Repeat an edit: a label at the end of the corrected line. */
+.text-format-example-label {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 0.75em;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  font-style: normal;
+  line-height: 1.5;
+  vertical-align: middle;
+  user-select: none;
+  animation: text-format-example-in 180ms ease-out;
+}
+
+.text-format-example-label button {
+  height: auto;
+  padding: 0 var(--size-4-2);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: inherit;
+  cursor: var(--cursor);
+}
+
+.text-format-example-label button:hover,
+.text-format-example-label button:focus-visible {
+  color: var(--text-accent);
+}
+
+.text-format-example-label .text-format-example-dismiss {
+  padding-inline: var(--size-4-1) var(--size-4-2);
+}
+
+/* What would go and what would come, in the text itself. */
+.text-format-example-change {
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  box-shadow: 0 0 0 2px var(--background-modifier-hover);
+  cursor: pointer;
+}
+
+.text-format-example-change del,
+.text-format-example-text del {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.text-format-example-change ins,
+.text-format-example-text ins {
+  color: var(--text-accent);
+  text-decoration: none;
+}
+
+.text-format-example-change.is-skipped {
+  background: none;
+  box-shadow: 0 0 0 1px var(--background-modifier-border);
+  opacity: 0.6;
+}
+
+.text-format-example-done {
+  border-radius: var(--radius-s);
+  animation: text-format-example-glow 1600ms ease-out;
+}
+
+.text-format-example-bar {
+  padding: var(--size-4-2) var(--size-4-4);
+  /* Measured: the status bar, or the phone's toolbar, floats over the buttons. */
+  padding-bottom: calc(var(--size-4-2) + var(--text-format-covered, 0px));
+  border-top: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+}
+
+.text-format-example-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-3);
+}
+
+.text-format-example-count {
+  flex: 1 1 12em;
+}
+
+.text-format-example-turns,
+.text-format-example-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.text-format-example-bar .is-hidden {
+  display: none;
+}
+
+.text-format-example-list {
+  max-height: 30vh;
+  margin-top: var(--size-4-2);
+  overflow-y: auto;
+}
+
+.text-format-example-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  padding: var(--size-2-1) 0;
+}
+
+.text-format-example-number {
+  min-width: 3ch;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.text-format-example-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@keyframes text-format-example-in {
+  from { opacity: 0; }
+}
+
+@keyframes text-format-example-glow {
+  from { background-color: var(--text-highlight-bg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-format-example-label,
+  .text-format-example-done {
+    animation: none;
+  }
+}
+
+.text-format-example-bar.is-label {
+  border-top: 0;
+  background: none;
+}
+
+.text-format-example-bar.is-label .text-format-example-label {
+  margin-inline-start: 0;
+}
+
+.text-format-example-change del + ins,
+.text-format-example-text del + ins {
+  margin-inline-start: 0.25em;
+}

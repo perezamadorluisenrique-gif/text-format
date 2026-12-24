@@ -176,6 +176,29 @@ const ko: Messages = {
   'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
   'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
   'batch.apply': 'Apply to {count} notes',
+
+  // Repeat an edit
+  'command.repeatEdit': '마지막 수정을 비슷한 줄에 반복',
+  'example.title': '다른 줄에 같은 수정',
+  'example.hint': '{count}줄에 같은 수정 더 하기',
+  'example.hintOne': '1줄에 같은 수정 더 하기',
+  'example.open': '바꾸기 전에 변경 내용 보기',
+  'example.dismiss': '닫기',
+  'example.oneLine': '1줄',
+  'example.lines': '{count}줄',
+  'example.count': '{lines}이 바뀝니다. 클릭하면 그 줄은 제외됩니다.',
+  'example.previous': '수정의 이전 해석',
+  'example.next': '수정의 다음 해석',
+  'example.list': '목록 보기',
+  'example.hideList': '목록 숨기기',
+  'example.apply': '적용',
+  'example.skip': '클릭하면 이 줄을 그대로 둡니다',
+  'example.include': '클릭하면 이 줄도 바꿉니다',
+  'notice.exampleNothing': '아직 반복할 수정이 없습니다. 이 노트에서 한 줄을 고친 다음 명령을 다시 실행하세요. 같은 수정이 필요한 다른 줄을 찾습니다.',
+  'notice.exampleDone': '{lines}을 바꿨습니다. 실행 취소 한 번으로 모두 되돌립니다.',
+  'heading.example': '수정 반복',
+  'setting.exampleHints.name': '수정 반복 제안',
+  'setting.exampleHints.desc': '한 줄을 고친 뒤 노트의 다른 줄에도 같은 수정이 필요해 보이면 작은 표시로 알려 줍니다. 내용을 보고 적용을 누르기 전에는 아무것도 바뀌지 않습니다. 꺼도 “마지막 수정을 비슷한 줄에 반복” 명령은 계속 쓸 수 있습니다.',
 };
 
 export default ko;

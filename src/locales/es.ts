@@ -176,6 +176,29 @@ const es: Messages = {
   'batch.tooBig': 'Es demasiado texto para guardarlo y poder deshacer. Elige una carpeta más pequeña.',
   'batch.undoHint': 'Se deshace con el comando «Deshacer el último Limpiar muchas notas».',
   'batch.apply': 'Aplicar a {count} notas',
+
+  // Repeat an edit
+  'command.repeatEdit': 'Repetir mi última corrección en líneas parecidas',
+  'example.title': 'La misma corrección en otras líneas',
+  'example.hint': 'La misma corrección en {count} líneas más',
+  'example.hintOne': 'La misma corrección en 1 línea más',
+  'example.open': 'Ver los cambios antes de hacerlos',
+  'example.dismiss': 'Descartar',
+  'example.oneLine': '1 línea',
+  'example.lines': '{count} líneas',
+  'example.count': 'Cambiarán: {lines}. Pulsa una para dejarla fuera.',
+  'example.previous': 'Lectura anterior de tu corrección',
+  'example.next': 'Lectura siguiente de tu corrección',
+  'example.list': 'Ver lista',
+  'example.hideList': 'Ocultar lista',
+  'example.apply': 'Aplicar',
+  'example.skip': 'Pulsa para dejar esta línea como está',
+  'example.include': 'Pulsa para cambiar también esta línea',
+  'notice.exampleNothing': 'Todavía no hay nada que repetir. Corrige una línea de esta nota y ejecuta el comando otra vez: busca otras líneas que necesiten la misma corrección.',
+  'notice.exampleDone': 'Cambiado: {lines}. Se deshace todo de una vez.',
+  'heading.example': 'Repetir una corrección',
+  'setting.exampleHints.name': 'Ofrecer repetir una corrección',
+  'setting.exampleHints.desc': 'Cuando corriges una línea, una etiqueta pequeña avisa si otras líneas de la nota parecen necesitar la misma corrección. No cambia nada hasta que lo miras y pulsas Aplicar. Con esto apagado, el comando «Repetir mi última corrección en líneas parecidas» sigue funcionando.',
 };
 
 export default es;

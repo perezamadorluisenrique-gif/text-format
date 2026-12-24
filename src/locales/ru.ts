@@ -176,6 +176,29 @@ const ru: Messages = {
   'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
   'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
   'batch.apply': 'Apply to {count} notes',
+
+  // Repeat an edit
+  'command.repeatEdit': 'Повторить последнюю правку в похожих строках',
+  'example.title': 'Та же правка в других строках',
+  'example.hint': 'Та же правка ещё в строках: {count}',
+  'example.hintOne': 'Та же правка ещё в 1 строке',
+  'example.open': 'Посмотреть изменения, прежде чем вносить их',
+  'example.dismiss': 'Скрыть',
+  'example.oneLine': 'строк: 1',
+  'example.lines': 'строк: {count}',
+  'example.count': 'Изменится {lines}. Нажмите на строку, чтобы пропустить её.',
+  'example.previous': 'Предыдущее толкование правки',
+  'example.next': 'Следующее толкование правки',
+  'example.list': 'Показать список',
+  'example.hideList': 'Скрыть список',
+  'example.apply': 'Применить',
+  'example.skip': 'Нажмите, чтобы оставить эту строку как есть',
+  'example.include': 'Нажмите, чтобы изменить и эту строку',
+  'notice.exampleNothing': 'Пока нечего повторять. Исправьте одну строку этой заметки и запустите команду снова: она найдёт другие строки, которым нужна та же правка.',
+  'notice.exampleDone': 'Изменено {lines}. Всё возвращается одной отменой.',
+  'heading.example': 'Повтор правки',
+  'setting.exampleHints.name': 'Предлагать повторить правку',
+  'setting.exampleHints.desc': 'Когда вы исправляете строку, небольшая метка сообщает, если другим строкам заметки, похоже, нужна та же правка. Ничего не меняется, пока вы не посмотрите и не нажмёте «Применить». Если выключить, команда «Повторить последнюю правку в похожих строках» продолжит работать.',
 };
 
 export default ru;

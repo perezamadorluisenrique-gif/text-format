@@ -176,6 +176,29 @@ const ja: Messages = {
   'batch.tooBig': 'This is too much text to keep for undo. Choose a smaller folder.',
   'batch.undoHint': 'Undo with the command “Undo the last Tidy many notes”.',
   'batch.apply': 'Apply to {count} notes',
+
+  // Repeat an edit
+  'command.repeatEdit': '直前の修正を似た行にも繰り返す',
+  'example.title': 'ほかの行への同じ修正',
+  'example.hint': 'ほか {count} 行にも同じ修正',
+  'example.hintOne': 'ほか 1 行にも同じ修正',
+  'example.open': '変更する前に内容を見る',
+  'example.dismiss': '閉じる',
+  'example.oneLine': '1 行',
+  'example.lines': '{count} 行',
+  'example.count': '{lines}を変更します。クリックした行は除外されます。',
+  'example.previous': '修正の一つ前の解釈',
+  'example.next': '修正の次の解釈',
+  'example.list': '一覧を表示',
+  'example.hideList': '一覧を隠す',
+  'example.apply': '適用',
+  'example.skip': 'クリックするとこの行はそのままにします',
+  'example.include': 'クリックするとこの行も変更します',
+  'notice.exampleNothing': 'まだ繰り返す修正がありません。このノートの 1 行を直してから、もう一度コマンドを実行してください。同じ修正が必要なほかの行を探します。',
+  'notice.exampleDone': '{lines}を変更しました。1 回の取り消しですべて元に戻ります。',
+  'heading.example': '修正の繰り返し',
+  'setting.exampleHints.name': '修正の繰り返しを提案する',
+  'setting.exampleHints.desc': '行を直したあと、ノートのほかの行にも同じ修正が必要そうなときに小さなラベルで知らせます。内容を見て「適用」を押すまで何も変わりません。オフにしても、コマンド「直前の修正を似た行にも繰り返す」は使えます。',
 };
 
 export default ja;
