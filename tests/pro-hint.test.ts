@@ -55,8 +55,8 @@ test('functions never change the settings they are given', () => {
 });
 
 test('the link is the public Pro page over https with the place as ref, and nothing else', () => {
-	assert.equal(hintUrl('update-radar', 'ur-update-all'), `${PRO_PAGES}update-radar/?ref=ur-update-all`);
-	assert.match(PRO_PAGES, /^https:\/\/perezamadorluisenrique-gif\.github\.io\/pro\/$/);
+	assert.equal(hintUrl('update-radar', 'ur-update-all'), `${PRO_PAGES}update-radar-pro?ref=ur-update-all`);
+	assert.match(PRO_PAGES, /^https:\/\/plugins\.bolsterfy\.com\/plugins\/$/);
 	assert.throws(() => hintUrl('../x', 'ur'));
 	assert.throws(() => hintUrl('update-radar', 'a&b=c'));
 	assert.equal(hintDue(cleanHintSettings(null), 'Bad place', NOW), false);

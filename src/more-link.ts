@@ -5,7 +5,8 @@
 // A small "More plugins by Siulved54" block at the end of the settings tab: up to three other free plugins,
 // each with a one-line description and a View button. The button opens that plugin's page inside Obsidian
 // (obsidian://show-plugin). Plugins listed in pro.json also get one last row, "Pro and templates", whose button
-// opens the public Pro page in the browser (with `?ref=more-<id>`). No pop-up, no notice, no network request,
+// opens the plugin's own Pro page in the shop in the browser, or the public list of Pro
+// extras when the plugin has no Pro of its own (with `?ref=more-<id>`). No pop-up, no notice, no network request,
 // no counting: nothing happens until a click.
 import { PICKS, PRO_PAGE } from './more-list.ts';
 
@@ -71,12 +72,12 @@ export function morePicks(): readonly MorePick[] {
 	return PICKS;
 }
 
-/** The Pro row's page, only when it is the public Pro page over https; otherwise there is no Pro row. */
+/** The Pro row's page, only when it is a Pro page of the shop or the public list, over https; otherwise there is no Pro row. */
 export function proPage(page: string | null = PRO_PAGE): string | null {
-	return page && /^https:\/\/perezamadorluisenrique-gif\.github\.io\/pro\/(\?ref=more-[a-z0-9-]+)?$/.test(page) ? page : null;
+	return page && /^https:\/\/(perezamadorluisenrique-gif\.github\.io\/pro\/(\?ref=more-[a-z0-9-]+)?|plugins\.bolsterfy\.com\/plugins\/[a-z0-9-]+-pro\?ref=more-[a-z0-9-]+)$/.test(page) ? page : null;
 }
 
-/** Opens the public Pro page in the browser. Called only from a click handler. */
+/** Opens the Pro page in the browser. Called only from a click handler. */
 export function openPro(): void {
 	const page = proPage();
 	if (page) window.open(page);
