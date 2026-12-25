@@ -60,10 +60,12 @@ test('moreDefinitions is one group with a searchable:false row per pick', () => 
 	}
 });
 
-test('the Pro row only links to the public Pro page over https, with a more- ref', () => {
+test('the Pro row only links to a Pro page of the shop or the public list over https, with a more- ref', () => {
 	assert.equal(proPage('https://perezamadorluisenrique-gif.github.io/pro/?ref=more-update-radar'), 'https://perezamadorluisenrique-gif.github.io/pro/?ref=more-update-radar');
 	assert.equal(proPage('https://perezamadorluisenrique-gif.github.io/pro/'), 'https://perezamadorluisenrique-gif.github.io/pro/');
-	for (const bad of ['http://perezamadorluisenrique-gif.github.io/pro/', 'https://example.com/pro/', 'https://perezamadorluisenrique-gif.github.io/pro/?ref=x&y=1', '']) {
+	const shop = 'https://plugins.bolsterfy.com/plugins/update-radar-pro?ref=more-update-radar';
+	assert.equal(proPage(shop), shop);
+	for (const bad of ['https://plugins.bolsterfy.com/plugins/update-radar-pro', 'https://plugins.bolsterfy.com/checkout/x-pro?ref=more-x', 'https://plugins.bolsterfy.com.evil.com/plugins/x-pro?ref=more-x', 'http://perezamadorluisenrique-gif.github.io/pro/', 'https://example.com/pro/', 'https://perezamadorluisenrique-gif.github.io/pro/?ref=x&y=1', '']) {
 		assert.equal(proPage(bad), null, bad);
 	}
 	assert.equal(proPage(null), null);

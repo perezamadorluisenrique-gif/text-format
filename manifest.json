@@ -1,7 +1,7 @@
 {
   "id": "text-format",
   "name": "Text Case and Cleanup",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "minAppVersion": "1.0.0",
   "description": "Fix one line and apply the same fix to the rest. Change case, clean up text pasted from a PDF, sort lines and tidy whole notes in one step.",
   "author": "Siulved54",

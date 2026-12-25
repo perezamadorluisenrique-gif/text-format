@@ -8,4 +8,4 @@ export const PICKS: readonly MorePick[] = [
 ];
 
 /** The "Pro and templates" row of the settings block, or null for none. */
-export const PRO_PAGE: string | null = 'https://perezamadorluisenrique-gif.github.io/pro/?ref=more-text-format';
+export const PRO_PAGE: string | null = 'https://plugins.bolsterfy.com/plugins/text-case-pro?ref=more-text-format';
