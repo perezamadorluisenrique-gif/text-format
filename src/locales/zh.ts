@@ -196,6 +196,32 @@ const zh: Messages = {
   'heading.example': '重复修改',
   'setting.exampleHints.name': '提示重复修改',
   'setting.exampleHints.desc': '当你修改一行后，如果笔记中的其他行看起来也需要相同的修改，会出现一个小标签。在你查看并点击“应用”之前，不会更改任何内容。关闭后，命令“在相似的行上重复我的上一次修改”仍然可用。',
+
+  // Repeat a rename
+  'command.repeatRename': '对相似笔记重复上次重命名',
+  'command.undoRepeatRename': '撤销上次批量重命名',
+  'rename.offer': '以同样方式再重命名 {count} 条笔记？',
+  'rename.offerOne': '以同样方式再重命名 1 条笔记？',
+  'rename.show': '查看',
+  'rename.title': '以同样方式重命名其他笔记',
+  'rename.youDid': '你重命名了',
+  'rename.scope': '查找范围',
+  'rename.thisFolder': '此文件夹',
+  'rename.wholeVault': '整个仓库',
+  'rename.reading': '理解方式 {number}/{count}',
+  'rename.otherReading': '不对：换一种理解',
+  'rename.none': '此处没有其他笔记可以用同样方式更名。',
+  'rename.apply': '重命名 {count} 条',
+  'rename.linksUpdated': '指向这些笔记的链接会随之更新。',
+  'rename.linksAsk': 'Obsidian 会针对每条笔记询问一次链接更新。若要避免，请先在“设置 → 文件与链接”中开启自动更新内部链接。',
+  'notice.renameNothing': '暂无可重复的操作。先手动重命名一条笔记，再运行此命令：它会查找应以同样方式更名的其他笔记。',
+  'notice.renaming': '正在重命名笔记：{number}/{count}…',
+  'notice.renamedMany': '已重命名：{count}。',
+  'notice.renameLeft': '保持不变：{count}。',
+  'notice.renameUndone': '已恢复原名：{count}。',
+  'rename.undo': '撤销',
+  'setting.renameHints.name': '提示重复重命名',
+  'setting.renameHints.desc': '重命名笔记后，如果同一文件夹中的其他笔记似乎也需要同样的更改，会显示通知。重命名前可查看所有新名称。关闭后，命令“{command}”仍可使用。',
 };
 
 export default zh;

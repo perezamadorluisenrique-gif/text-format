@@ -199,6 +199,32 @@ const ptBR: Messages = {
   'heading.example': 'Repetir uma correção',
   'setting.exampleHints.name': 'Oferecer repetir uma correção',
   'setting.exampleHints.desc': 'Depois que você corrige uma linha, uma pequena etiqueta avisa se outras linhas da nota parecem precisar da mesma correção. Nada muda até você olhar e clicar em Aplicar. Com isto desligado, o comando “Repetir minha última correção em linhas parecidas” continua funcionando.',
+
+  // Repeat a rename
+  'command.repeatRename': 'Repetir minha última renomeação em notas parecidas',
+  'command.undoRepeatRename': 'Desfazer a última renomeação em grupo',
+  'rename.offer': 'Renomear mais {count} notas do mesmo jeito?',
+  'rename.offerOne': 'Renomear mais 1 nota do mesmo jeito?',
+  'rename.show': 'Ver',
+  'rename.title': 'Renomear as outras do mesmo jeito',
+  'rename.youDid': 'Você renomeou',
+  'rename.scope': 'Procurar em',
+  'rename.thisFolder': 'Esta pasta',
+  'rename.wholeVault': 'Todo o cofre',
+  'rename.reading': 'Interpretação {number} de {count}',
+  'rename.otherReading': 'Não é isso: tentar outra',
+  'rename.none': 'Nenhuma outra nota aqui muda do mesmo jeito.',
+  'rename.apply': 'Renomear {count}',
+  'rename.linksUpdated': 'Os links para estas notas são atualizados.',
+  'rename.linksAsk': 'O Obsidian perguntará sobre os links uma vez por nota. Para evitar isso, ative antes a atualização automática de links internos em Configurações → Arquivos e links.',
+  'notice.renameNothing': 'Ainda não há o que repetir. Renomeie uma nota à mão e execute este comando: ele procura outras cujo nome deva mudar do mesmo jeito.',
+  'notice.renaming': 'Renomeando notas: {number} de {count}…',
+  'notice.renamedMany': 'Renomeadas: {count}.',
+  'notice.renameLeft': 'Mantidas como estavam: {count}.',
+  'notice.renameUndone': 'Nomes antigos de volta: {count}.',
+  'rename.undo': 'Desfazer',
+  'setting.renameHints.name': 'Oferecer repetir uma renomeação',
+  'setting.renameHints.desc': 'Depois de renomear uma nota, um aviso diz se outras da mesma pasta parecem precisar da mesma mudança. Você vê todos os novos nomes antes de renomear. Com isto desligado, o comando “{command}” continua funcionando.',
 };
 
 export default ptBR;

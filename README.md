@@ -106,6 +106,33 @@ moves a block id or the dates of a task from the end of their line. Files change
 learned from, nor what another plugin writes on a line you are not on.
 Everything is worked out on your device, from the note you have open.
 
+### Repeat a rename
+
+The same with the names of your notes. Rename one by hand, and when others in
+its folder need the same change, a notice asks: **Rename 17 more notes the same
+way?**
+
+![A window with the note renamed by hand on top and, below, every other note of the folder with its old name, its new name and a tick](https://raw.githubusercontent.com/perezamadorluisenrique-gif/text-format/main/docs/rename.png)
+
+| You rename | to | and another note |
+| --- | --- | --- |
+| `13. Coverage tools` | `Coverage tools` | `2. Mocks` → `Mocks` |
+| `Meeting 2026-12-03` | `2026-12-03 Meeting` | `Meeting 2026-12-10` → `2026-12-10 Meeting` |
+| `git-cheat-sheet` | `git` | `docker-cheat-sheet` → `docker` |
+
+You see every old and new name before anything changes, untick the ones you do
+not want, and can ask for another reading of your rename. Obsidian does the
+renaming, so links are updated (turn on **Automatically update internal links**
+in Settings -> Files and links, or it asks once per note). **Undo** in the
+notice, or the command *Undo the last group rename*, gives every note its old
+name back until you close Obsidian.
+
+*Repeat my last rename on similar notes* does it at any time, also across the
+whole vault, and for renames that get no notice: most are about one note only.
+It never gives two notes the same name, nor copies a number you typed for one
+note onto the others, except a year. If the first try is not what you meant, rename a second
+note by hand: two examples say much more than one.
+
 ## Commands
 
 Each command works on every selection you have. With no selection it works on
@@ -311,6 +338,7 @@ blocks are never removed, and one undo puts everything back.
 | Tidy on paste | Off | Runs the Tidy steps on plain text you paste |
 | Saved replacements | None | Your own find-and-replace commands, described above |
 | Keep image alt text | On | Leaves the description behind when an image becomes plain text |
+| Offer to repeat a rename | On | The notice after you rename a note when others in its folder need the same change (see **Repeat a rename**) |
 | Offer to repeat an edit | On | The small label after you correct a line that others resemble (see **Repeat an edit**) |
 | Show in the editor menu | On | Adds Text case and Cleanup to the editor's right-click (long-press) menu |
 | Show Pro tips | On | A one-line tip about Text Case Pro in the Tidy note dialog, after a large cleanup (see **Pro**). Off hides it for good |
