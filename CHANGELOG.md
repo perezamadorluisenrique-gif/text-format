@@ -4,6 +4,11 @@ The release workflow uses the section named after the version being released
 as the release description, so every version needs one. `npm version <x.y.z>`
 renames the `Unreleased` heading below to that version.
 
+## 0.12.0
+
+- New: repeat a rename. Rename one note by hand ("meeting 3-12" to "2026-12-03 Meeting", or just drop the "13. " at the start) and, when other notes in its folder need the same change, a notice offers to rename them too. You see every old and new name first, untick the ones you do not want, and links are updated by Obsidian. One undo takes the whole group back.
+- New command "Repeat my last rename on similar notes" does the same at any time, in the folder or the whole vault. Turn the notice off with "Offer to repeat a rename".
+
 ## 0.11.5
 
 - Pro links (the Pro tip and "Pro and templates" in settings) open the Pro page in the shop.

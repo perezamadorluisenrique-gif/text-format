@@ -199,6 +199,32 @@ const ja: Messages = {
   'heading.example': '修正の繰り返し',
   'setting.exampleHints.name': '修正の繰り返しを提案する',
   'setting.exampleHints.desc': '行を直したあと、ノートのほかの行にも同じ修正が必要そうなときに小さなラベルで知らせます。内容を見て「適用」を押すまで何も変わりません。オフにしても、コマンド「直前の修正を似た行にも繰り返す」は使えます。',
+
+  // Repeat a rename
+  'command.repeatRename': '直前の名前変更を似たノートにも適用',
+  'command.undoRepeatRename': '直前の一括名前変更を元に戻す',
+  'rename.offer': 'ほかの {count} 件のノートも同じように変更しますか？',
+  'rename.offerOne': 'ほかの 1 件のノートも同じように変更しますか？',
+  'rename.show': '確認する',
+  'rename.title': 'ほかのノートも同じように名前を変更',
+  'rename.youDid': '変更した名前',
+  'rename.scope': '対象',
+  'rename.thisFolder': 'このフォルダー',
+  'rename.wholeVault': '保管庫全体',
+  'rename.reading': '解釈 {number} / {count}',
+  'rename.otherReading': '違う場合は別の解釈',
+  'rename.none': 'ここには同じように変更できるノートがありません。',
+  'rename.apply': '{count} 件を変更',
+  'rename.linksUpdated': 'これらのノートへのリンクも更新されます。',
+  'rename.linksAsk': 'リンクの更新についてノートごとに確認が出ます。避けるには、先に「設定 → ファイルとリンク」で内部リンクの自動更新をオンにしてください。',
+  'notice.renameNothing': '繰り返せる変更がまだありません。ノートを1つ手動で名前変更してから実行すると、同じように変更すべきノートを探します。',
+  'notice.renaming': 'ノートの名前を変更中: {number} / {count}…',
+  'notice.renamedMany': '名前を変更しました: {count} 件',
+  'notice.renameLeft': 'そのまま: {count} 件',
+  'notice.renameUndone': '元の名前に戻しました: {count} 件',
+  'rename.undo': '元に戻す',
+  'setting.renameHints.name': '名前変更の繰り返しを提案する',
+  'setting.renameHints.desc': 'ノートの名前を変更した後、同じフォルダーのほかのノートにも同じ変更が必要そうなら通知します。変更前にすべての新しい名前を確認できます。オフにしても、コマンド「{command}」は使えます。',
 };
 
 export default ja;

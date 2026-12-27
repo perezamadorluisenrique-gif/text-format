@@ -199,6 +199,32 @@ const es: Messages = {
   'heading.example': 'Repetir una corrección',
   'setting.exampleHints.name': 'Ofrecer repetir una corrección',
   'setting.exampleHints.desc': 'Cuando corriges una línea, una etiqueta pequeña avisa si otras líneas de la nota parecen necesitar la misma corrección. No cambia nada hasta que lo miras y pulsas Aplicar. Con esto apagado, el comando «Repetir mi última corrección en líneas parecidas» sigue funcionando.',
+
+  // Repeat a rename
+  'command.repeatRename': 'Repetir mi último cambio de nombre en notas parecidas',
+  'command.undoRepeatRename': 'Deshacer el último cambio de nombres en grupo',
+  'rename.offer': '¿Cambiar igual el nombre de otras {count} notas?',
+  'rename.offerOne': '¿Cambiar igual el nombre de otra nota?',
+  'rename.show': 'Verlas',
+  'rename.title': 'Cambiar igual el nombre de las demás',
+  'rename.youDid': 'Tú cambiaste',
+  'rename.scope': 'Buscar en',
+  'rename.thisFolder': 'Esta carpeta',
+  'rename.wholeVault': 'Toda la bóveda',
+  'rename.reading': 'Interpretación {number} de {count}',
+  'rename.otherReading': 'No es eso: probar otra',
+  'rename.none': 'Ninguna otra nota de aquí cambia de la misma forma.',
+  'rename.apply': 'Cambiar {count}',
+  'rename.linksUpdated': 'Los enlaces a estas notas se actualizan.',
+  'rename.linksAsk': 'Obsidian preguntará por los enlaces una vez por nota. Para evitarlo, activa antes la actualización automática de enlaces internos en Ajustes → Archivos y enlaces.',
+  'notice.renameNothing': 'Aún no hay nada que repetir. Cambia a mano el nombre de una nota y ejecuta este comando: busca otras cuyo nombre deba cambiar igual.',
+  'notice.renaming': 'Cambiando nombres: {number} de {count}…',
+  'notice.renamedMany': 'Nombres cambiados: {count}.',
+  'notice.renameLeft': 'Se quedan como estaban: {count}.',
+  'notice.renameUndone': 'Nombres devueltos: {count}.',
+  'rename.undo': 'Deshacer',
+  'setting.renameHints.name': 'Ofrecer repetir un cambio de nombre',
+  'setting.renameHints.desc': 'Cuando cambias el nombre de una nota, un aviso dice si otras de su carpeta parecen necesitar el mismo cambio. Ves todos los nombres nuevos antes de cambiar nada. Si lo desactivas, el comando «{command}» sigue funcionando.',
 };
 
 export default es;

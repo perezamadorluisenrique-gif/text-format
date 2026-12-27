@@ -199,6 +199,32 @@ const fr: Messages = {
   'heading.example': 'Répéter une correction',
   'setting.exampleHints.name': 'Proposer de répéter une correction',
   'setting.exampleHints.desc': 'Quand vous corrigez une ligne, une petite étiquette signale si d’autres lignes de la note semblent avoir besoin de la même correction. Rien ne change tant que vous n’avez pas regardé et cliqué sur Appliquer. Si cette option est désactivée, la commande « Répéter ma dernière correction sur les lignes semblables » fonctionne toujours.',
+
+  // Repeat a rename
+  'command.repeatRename': 'Répéter mon dernier renommage sur les notes similaires',
+  'command.undoRepeatRename': 'Annuler le dernier renommage groupé',
+  'rename.offer': 'Renommer {count} autres notes de la même façon ?',
+  'rename.offerOne': 'Renommer 1 autre note de la même façon ?',
+  'rename.show': 'Les voir',
+  'rename.title': 'Renommer les autres de la même façon',
+  'rename.youDid': 'Vous avez renommé',
+  'rename.scope': 'Chercher dans',
+  'rename.thisFolder': 'Ce dossier',
+  'rename.wholeVault': 'Tout le coffre',
+  'rename.reading': 'Lecture {number} sur {count}',
+  'rename.otherReading': 'Pas ça : autre lecture',
+  'rename.none': 'Aucune autre note ici ne change de la même façon.',
+  'rename.apply': 'Renommer {count}',
+  'rename.linksUpdated': 'Les liens vers ces notes sont mis à jour.',
+  'rename.linksAsk': 'Obsidian posera la question des liens pour chaque note. Pour l’éviter, activez d’abord la mise à jour automatique des liens internes dans Paramètres → Fichiers et liens.',
+  'notice.renameNothing': 'Rien à répéter pour l’instant. Renommez une note à la main, puis lancez cette commande : elle cherche les autres notes à renommer de la même façon.',
+  'notice.renaming': 'Renommage des notes : {number} sur {count}…',
+  'notice.renamedMany': 'Notes renommées : {count}.',
+  'notice.renameLeft': 'Laissées telles quelles : {count}.',
+  'notice.renameUndone': 'Anciens noms rétablis : {count}.',
+  'rename.undo': 'Annuler',
+  'setting.renameHints.name': 'Proposer de répéter un renommage',
+  'setting.renameHints.desc': 'Après le renommage d’une note, un avis signale si d’autres notes de son dossier semblent avoir besoin du même changement. Vous voyez tous les nouveaux noms avant tout renommage. Si l’option est désactivée, la commande « {command} » fonctionne toujours.',
 };
 
 export default fr;

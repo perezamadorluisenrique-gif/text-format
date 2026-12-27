@@ -203,6 +203,32 @@ const en = {
   'heading.example': 'Repeat an edit',
   'setting.exampleHints.name': 'Offer to repeat an edit',
   'setting.exampleHints.desc': 'After you correct a line, a small label says when other lines of the note look like they need the same correction. Nothing changes until you look at it and press Apply. With this off, the command “Repeat my last edit on similar lines” still works.',
+
+  // Repeat a rename
+  'command.repeatRename': 'Repeat my last rename on similar notes',
+  'command.undoRepeatRename': 'Undo the last group rename',
+  'rename.offer': 'Rename {count} more notes the same way?',
+  'rename.offerOne': 'Rename 1 more note the same way?',
+  'rename.show': 'Show them',
+  'rename.title': 'Rename the others the same way',
+  'rename.youDid': 'You renamed',
+  'rename.scope': 'Look in',
+  'rename.thisFolder': 'This folder',
+  'rename.wholeVault': 'The whole vault',
+  'rename.reading': 'Reading {number} of {count}',
+  'rename.otherReading': 'Not that: try another reading',
+  'rename.none': 'No other note here has a name that changes the same way.',
+  'rename.apply': 'Rename {count}',
+  'rename.linksUpdated': 'Links to these notes are updated.',
+  'rename.linksAsk': 'Obsidian will ask about links once per note. To avoid it, turn on “Automatically update internal links” in Settings → Files and links first.',
+  'notice.renameNothing': 'Nothing to repeat yet. Rename one note by hand, then run this command: it looks for other notes whose name should change the same way.',
+  'notice.renaming': 'Renaming notes: {number} of {count}…',
+  'notice.renamedMany': 'Renamed: {count}.',
+  'notice.renameLeft': 'Left as they were: {count}.',
+  'notice.renameUndone': 'Old names back: {count}.',
+  'rename.undo': 'Undo',
+  'setting.renameHints.name': 'Offer to repeat a rename',
+  'setting.renameHints.desc': 'After you rename a note, a notice says when other notes in its folder look like they need the same change. You see every new name before anything is renamed. With this off, the command “{command}” still works.',
 } as const;
 
 export default en;

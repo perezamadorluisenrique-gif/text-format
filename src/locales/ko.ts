@@ -199,6 +199,32 @@ const ko: Messages = {
   'heading.example': '수정 반복',
   'setting.exampleHints.name': '수정 반복 제안',
   'setting.exampleHints.desc': '한 줄을 고친 뒤 노트의 다른 줄에도 같은 수정이 필요해 보이면 작은 표시로 알려 줍니다. 내용을 보고 적용을 누르기 전에는 아무것도 바뀌지 않습니다. 꺼도 “마지막 수정을 비슷한 줄에 반복” 명령은 계속 쓸 수 있습니다.',
+
+  // Repeat a rename
+  'command.repeatRename': '비슷한 노트에 마지막 이름 바꾸기 반복',
+  'command.undoRepeatRename': '마지막 일괄 이름 바꾸기 되돌리기',
+  'rename.offer': '노트 {count}개도 같은 방식으로 바꿀까요?',
+  'rename.offerOne': '노트 1개도 같은 방식으로 바꿀까요?',
+  'rename.show': '보기',
+  'rename.title': '다른 노트도 같은 방식으로 이름 바꾸기',
+  'rename.youDid': '내가 바꾼 이름',
+  'rename.scope': '찾을 위치',
+  'rename.thisFolder': '이 폴더',
+  'rename.wholeVault': '보관함 전체',
+  'rename.reading': '해석 {number} / {count}',
+  'rename.otherReading': '아니면 다른 해석 보기',
+  'rename.none': '여기에는 같은 방식으로 바뀌는 노트가 없습니다.',
+  'rename.apply': '{count}개 바꾸기',
+  'rename.linksUpdated': '이 노트로 연결된 링크도 업데이트됩니다.',
+  'rename.linksAsk': 'Obsidian이 노트마다 링크 업데이트를 묻습니다. 이를 피하려면 먼저 설정 → 파일 및 링크에서 내부 링크 자동 업데이트를 켜세요.',
+  'notice.renameNothing': '아직 반복할 것이 없습니다. 노트 하나의 이름을 직접 바꾼 뒤 이 명령을 실행하면 같은 방식으로 바꿀 노트를 찾습니다.',
+  'notice.renaming': '노트 이름 바꾸는 중: {number} / {count}…',
+  'notice.renamedMany': '이름을 바꿈: {count}개',
+  'notice.renameLeft': '그대로 둠: {count}개',
+  'notice.renameUndone': '이전 이름으로 되돌림: {count}개',
+  'rename.undo': '되돌리기',
+  'setting.renameHints.name': '이름 바꾸기 반복 제안',
+  'setting.renameHints.desc': '노트 이름을 바꾼 뒤 같은 폴더의 다른 노트도 같은 변경이 필요해 보이면 알려 줍니다. 바꾸기 전에 모든 새 이름을 볼 수 있습니다. 꺼도 “{command}” 명령은 계속 쓸 수 있습니다.',
 };
 
 export default ko;

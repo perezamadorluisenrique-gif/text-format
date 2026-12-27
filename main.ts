@@ -57,6 +57,8 @@ import {
   replacementError,
   runReplacement,
 } from './src/replace.ts';
+import { type NameChange, type NameReading, learnNames } from './src/example/names.ts';
+import { type PathChange, RenameMemory, orderRenames } from './src/example/renames.ts';
 import { exampleExtension, repeatLastEdit } from './src/example/editor.ts';
 import { t } from './src/i18n.ts';
 import { frontmatterLineCount } from './src/segments.ts';
@@ -74,7 +76,7 @@ import {
 } from './src/tidy.ts';
 import { moreDefinitions, renderMore } from './src/more-link.ts';
 import { SEPARATOR, canUseSubmenus, editorMenuModel, type MenuGroup } from './src/menu.ts';
-import { NAMING_CASES, type NameProblem, type RenamePlan, planRename } from './src/rename.ts';
+import { NAMING_CASES, type NameProblem, type RenamePlan, planRename, splitPath } from './src/rename.ts';
 import { HINT_DEFAULTS, cleanHintSettings, hintDue, hintUrl, hintsOff, markHintShown, renderHint } from './src/pro-hint.ts';
 import type { HintSettings } from './src/pro-hint.ts';
 import { isLargeCleanup, sizeOf } from './src/large-cleanup.ts';
@@ -105,6 +107,7 @@ interface TextFormatSettings extends HintSettings {
   editorMenu: boolean;
   /** A label next to a corrected line when others look like they need the same correction. */
   exampleHints: boolean;
+  renameHints: boolean;
 }
 
 /** The setting behind each Tidy step. */
@@ -136,6 +139,7 @@ const DEFAULT_SETTINGS: TextFormatSettings = {
   replacements: [],
   editorMenu: true,
   exampleHints: true,
+  renameHints: true,
   ...HINT_DEFAULTS,
   proHintShown: {},
 };
@@ -356,6 +360,15 @@ function rangeFor(editor: Editor, selection: EditorSelection, lines = false, wor
   return [{ line: anchor.line, ch: 0 }, { line: anchor.line, ch: line.length }];
 }
 
+/** After a rename, wait this long (ms) before offering the rest: several in a row come from a sync or a script. */
+const RENAME_SETTLE_MS = 800;
+
+/** Renaming more notes than this says how far it is. */
+const LONG_GROUP = 20;
+
+/** A note younger than this (ms) is being given its first name. */
+const NEW_NOTE_MS = 2 * 60_000;
+
 export default class TextFormatPlugin extends Plugin {
   settings: TextFormatSettings = { ...DEFAULT_SETTINGS };
 
@@ -470,6 +483,156 @@ export default class TextFormatPlugin extends Plugin {
         return true;
       },
     });
+
+    this.addCommand({
+      id: 'repeat-last-rename',
+      name: t('command.repeatRename'),
+      icon: 'list-restart',
+      callback: () => this.repeatRename(),
+    });
+
+    this.addCommand({
+      id: 'undo-group-rename',
+      name: t('command.undoRepeatRename'),
+      icon: 'undo-2',
+      checkCallback: (checking: boolean) => {
+        if (this.groupRename.length === 0 || this.renamingGroup) return false;
+        if (!checking) void this.undoGroupRename();
+        return true;
+      },
+    });
+
+    this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+      if (file instanceof TFile) this.noteRenamed(file, oldPath);
+    }));
+    this.register(() => window.clearTimeout(this.renameTimer));
+  }
+
+  /** What the user renamed by hand, for "Repeat my last rename". */
+  private renames = new RenameMemory();
+  /** The last group renamed, for its undo. Lasts until Obsidian closes. */
+  private groupRename: PathChange[] = [];
+  /** While this plugin renames a group, its own renames teach nothing. */
+  private renamingGroup = false;
+  private renameTimer = 0;
+  /** Renames that came together: more than one was not a hand. */
+  private renamesTogether = 0;
+
+  private noteRenamed(file: TFile, oldPath: string): void {
+    if (this.renamingGroup) return;
+    const folder = this.renames.add(oldPath, file.path);
+    if (folder === null) return;
+    this.renamesTogether++;
+    window.clearTimeout(this.renameTimer);
+    this.renameTimer = window.setTimeout(() => {
+      const alone = this.renamesTogether === 1;
+      this.renamesTogether = 0;
+      // A note just created gets its first name, which says nothing about the others.
+      const named = Date.now() - file.stat.ctime < NEW_NOTE_MS;
+      if (alone && !named && this.settings.renameHints) this.offerRename(folder);
+    }, RENAME_SETTLE_MS);
+  }
+
+  private offerRename(folder: string): void {
+    const last = this.renames.last();
+    if (last === null || last.folder !== folder || !this.renames.mayOffer(folder)) return;
+    const reading = learnNames(last.renamed, this.namesIn(folder)).find((r) => r.hint);
+    const sample = reading?.changes[0];
+    if (reading === undefined || sample === undefined) return;
+    this.renames.offered(folder);
+    const count = reading.changes.length;
+    const message = createFragment();
+    message.createDiv({ text: count === 1 ? t('rename.offerOne') : t('rename.offer', { count }) });
+    message.createDiv({ text: `${sample.from} → ${sample.to}`, cls: 'text-format-rename-sample' });
+    const show = message.createEl('button', { text: t('rename.show'), cls: 'mod-cta text-format-rename-button' });
+    const notice = new Notice(message, 15000);
+    show.addEventListener('click', () => {
+      notice.hide();
+      new RenameManyModal(this, folder, last.renamed, reading).open();
+    });
+  }
+
+  private repeatRename(): void {
+    const last = this.renames.last();
+    if (last === null) new Notice(t('notice.renameNothing'), 8000);
+    else new RenameManyModal(this, last.folder, last.renamed).open();
+  }
+
+  /** The different names of the notes right in a folder (with its trailing slash, '' for the root), or of the whole vault. */
+  namesIn(folder: string | null): string[] {
+    return [...new Set(this.notesIn(folder).map((f) => f.basename))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  private notesIn(folder: string | null): TFile[] {
+    const files = this.app.vault.getMarkdownFiles();
+    return folder === null ? files : files.filter((f) => splitPath(f.path).folder === folder);
+  }
+
+  /** What a reading does to each note of the folder, or of the vault: several folders can have a note with the same name. */
+  pathsFor(folder: string | null, changes: readonly NameChange[]): PathChange[] {
+    const notes = new Map<string, TFile[]>();
+    for (const file of this.notesIn(folder)) notes.set(file.basename, [...(notes.get(file.basename) ?? []), file]);
+    return changes.flatMap(({ from, to }) => (notes.get(from) ?? [])
+      .map((f) => ({ from: f.path, to: `${splitPath(f.path).folder}${to}.${f.extension}` })));
+  }
+
+  /** Renames those notes with Obsidian's own rename, which updates the links. */
+  async renameGroup(learntIn: string, changes: readonly PathChange[]): Promise<void> {
+    if (this.renamingGroup) return;
+    const done: PathChange[] = [];
+    this.groupRename = done;
+    const left = changes.length - await this.renamePaths(changes, (change) => done.push(change));
+    if (done.length > 0) this.renames.forget(learntIn);
+    const message = createFragment();
+    message.createDiv({ text: t('notice.renamedMany', { count: done.length }) + (left > 0 ? ' ' + t('notice.renameLeft', { count: left }) : '') });
+    if (done.length === 0) {
+      new Notice(message);
+      return;
+    }
+    const undo = message.createEl('button', { text: t('rename.undo'), cls: 'text-format-rename-button' });
+    const notice = new Notice(message, 12000);
+    undo.addEventListener('click', () => {
+      notice.hide();
+      if (this.groupRename === done) void this.undoGroupRename();
+    });
+  }
+
+  /** Gives the last group its old names back; a note renamed or moved since stays. */
+  private async undoGroupRename(): Promise<void> {
+    if (this.renamingGroup) return;
+    const back = this.groupRename.map(({ from, to }) => ({ from: to, to: from }));
+    const count = await this.renamePaths(back, (change) => {
+      this.groupRename = this.groupRename.filter((c) => c.to !== change.from);
+    });
+    const left = this.groupRename.length;
+    this.groupRename = [];
+    new Notice(t('notice.renameUndone', { count }) + (left > 0 ? ' ' + t('notice.renameLeft', { count: left }) : ''));
+  }
+
+  /** Renames one note after another and gives how many it could. `renamed` hears of each at once, so that closing or failing half-way loses none. */
+  private async renamePaths(changes: readonly PathChange[], renamed: (change: PathChange) => void): Promise<number> {
+    const { ready } = orderRenames(changes, this.app.vault.getAllLoadedFiles().map((f) => f.path));
+    const progress = ready.length > LONG_GROUP ? new Notice('', 0) : null;
+    let count = 0;
+    this.renamingGroup = true;
+    try {
+      for (const change of ready) {
+        if (count % 10 === 0) progress?.setMessage(t('notice.renaming', { number: count, count: ready.length }));
+        const file = this.app.vault.getAbstractFileByPath(change.from);
+        if (!(file instanceof TFile)) continue;
+        try {
+          await this.app.fileManager.renameFile(file, change.to);
+          renamed(change);
+          count++;
+        } catch {
+          // Counted among those left as they were.
+        }
+      }
+    } finally {
+      this.renamingGroup = false;
+      progress?.hide();
+    }
+    return count;
   }
 
   /**
@@ -1189,6 +1352,139 @@ class RenamePicker extends SuggestModal<string> {
   }
 }
 
+/**
+ * The window of "Repeat my last rename": what the user renamed, every other
+ * note that would change with its new name, and a tick for each. Nothing is
+ * renamed until the button is pressed.
+ */
+class RenameManyModal extends Modal {
+  private wholeVault = false;
+  private readings: NameReading[] = [];
+  private current = 0;
+  private rows: PathChange[] = [];
+  private left = new Set<string>();
+  private apply: ButtonComponent | null = null;
+
+  constructor(
+    private plugin: TextFormatPlugin,
+    private folder: string,
+    private renamed: readonly NameChange[],
+    /** The reading the offer was about: it goes first. */
+    private offered: NameReading | null = null,
+  ) {
+    super(plugin.app);
+  }
+
+  onOpen(): void {
+    this.modalEl.addClass('text-format-rename-modal');
+    this.setTitle(t('rename.title'));
+    this.read();
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+
+  private place(): string | null {
+    return this.wholeVault ? null : this.folder;
+  }
+
+  private read(): void {
+    const found = learnNames(this.renamed, this.plugin.namesIn(this.place()), { asked: true, budget: 1500 });
+    const first = this.wholeVault ? null : this.offered;
+    const isFirst = (r: NameReading): boolean => first !== null
+      && r.changes.length === first.changes.length && r.changes.every((c, i) => c.to === first.changes[i].to);
+    this.readings = first === null ? found : [first, ...found.filter((r) => !isFirst(r))];
+    this.show(0);
+  }
+
+  private reading(): NameReading | null {
+    return this.current < this.readings.length ? this.readings[this.current] : null;
+  }
+
+  private show(index: number): void {
+    this.current = index;
+    this.rows = this.plugin.pathsFor(this.place(), this.reading()?.changes ?? []);
+    this.left.clear();
+    this.draw();
+  }
+
+  private draw(): void {
+    const el = this.contentEl;
+    el.empty();
+    this.apply = null;
+
+    const example = el.createDiv({ cls: 'text-format-rename-example' });
+    example.createDiv({ text: t('rename.youDid'), cls: 'text-format-rename-label' });
+    for (const change of this.renamed) this.pair(example, change);
+
+    new Setting(el).setName(t('rename.scope')).addDropdown((dd) => dd
+      .addOption('folder', t('rename.thisFolder'))
+      .addOption('vault', t('rename.wholeVault'))
+      .setValue(this.wholeVault ? 'vault' : 'folder')
+      .onChange((value) => {
+        this.wholeVault = value === 'vault';
+        this.read();
+      }));
+
+    if (this.rows.length === 0) {
+      el.createEl('p', { text: t('rename.none'), cls: 'text-format-batch-note' });
+      return;
+    }
+
+    const list = el.createDiv({ cls: 'text-format-batch-list text-format-rename-list' });
+    for (const change of this.rows) {
+      const row = list.createEl('label', { cls: 'text-format-rename-row' });
+      const box = row.createEl('input', { type: 'checkbox' });
+      box.checked = true;
+      box.addEventListener('change', () => {
+        if (box.checked) this.left.delete(change.from);
+        else this.left.add(change.from);
+        this.count();
+      });
+      const { folder, basename } = splitPath(change.from);
+      const names = this.pair(row, { from: basename, to: splitPath(change.to).basename });
+      if (this.wholeVault && folder !== '') names.createDiv({ text: folder.slice(0, -1), cls: 'text-format-rename-folder' });
+    }
+
+    if (this.readings.length > 1) {
+      new Setting(el)
+        .setDesc(t('rename.reading', { number: this.current + 1, count: this.readings.length }))
+        .addButton((b) => b
+          .setButtonText(t('rename.otherReading'))
+          .onClick(() => this.show((this.current + 1) % this.readings.length)));
+    }
+    const always = (this.app.vault as unknown as { getConfig?: (key: string) => unknown }).getConfig?.('alwaysUpdateLinks') === true;
+    new Setting(el)
+      .setDesc(always ? t('rename.linksUpdated') : t('rename.linksAsk'))
+      .addButton((b) => {
+        this.apply = b.setCta().onClick(() => {
+          const chosen = this.rows.filter((c) => !this.left.has(c.from));
+          this.close();
+          void this.plugin.renameGroup(this.folder, chosen);
+        });
+      });
+    this.count();
+    // Enter does it, with the names in front of the reader.
+    (this.apply as ButtonComponent | null)?.buttonEl.focus();
+  }
+
+  private pair(parent: HTMLElement, { from, to }: NameChange): HTMLElement {
+    const names = parent.createDiv({ cls: 'text-format-rename-pair' });
+    names.createSpan({ text: from, cls: 'text-format-rename-from' });
+    names.createSpan({ text: '→', cls: 'text-format-rename-arrow' });
+    names.createSpan({ text: to, cls: 'text-format-rename-to' });
+    return names;
+  }
+
+  private count(): void {
+    if (this.apply === null) return;
+    const count = this.rows.length - this.left.size;
+    this.apply.setButtonText(t('rename.apply', { count }));
+    this.apply.buttonEl.disabled = count === 0;
+  }
+}
+
 /** Every saved replacement in one list, for one hotkey that reaches all of them. */
 class ReplacementPicker extends SuggestModal<SavedReplacement> {
   private plugin: TextFormatPlugin;
@@ -1242,6 +1538,7 @@ const SETTING_TEXT: Record<Exclude<keyof TextFormatSettings, 'replacements' | 'p
   cleanOnPaste: { name: t('setting.cleanOnPaste.name'), desc: t('setting.cleanOnPaste.desc') },
   keepImageAltText: { name: t('setting.keepImageAltText.name'), desc: t('setting.keepImageAltText.desc') },
   editorMenu: { name: t('setting.editorMenu.name'), desc: t('setting.editorMenu.desc') },
+  renameHints: { name: t('setting.renameHints.name'), desc: t('setting.renameHints.desc', { command: t('command.repeatRename') }) },
   exampleHints: { name: t('setting.exampleHints.name'), desc: t('setting.exampleHints.desc') },
   proHints: { name: t('setting.proHints.name'), desc: t('setting.proHints.desc') },
 };
@@ -1366,6 +1663,10 @@ class TextFormatSettingTab extends PluginSettingTab {
           {
             ...SETTING_TEXT.exampleHints,
             control: { type: 'toggle', key: 'exampleHints', defaultValue: DEFAULT_SETTINGS.exampleHints },
+          },
+          {
+            ...SETTING_TEXT.renameHints,
+            control: { type: 'toggle', key: 'renameHints', defaultValue: DEFAULT_SETTINGS.renameHints },
           },
         ],
       },
@@ -1507,6 +1808,16 @@ class TextFormatSettingTab extends PluginSettingTab {
         .setValue(settings.exampleHints)
         .onChange(async (value) => {
           settings.exampleHints = value;
+          await this.plugin.saveSettings();
+        }));
+
+    new Setting(containerEl)
+      .setName(SETTING_TEXT.renameHints.name)
+      .setDesc(SETTING_TEXT.renameHints.desc)
+      .addToggle((toggle) => toggle
+        .setValue(settings.renameHints)
+        .onChange(async (value) => {
+          settings.renameHints = value;
           await this.plugin.saveSettings();
         }));
 

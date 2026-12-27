@@ -199,6 +199,32 @@ const de: Messages = {
   'heading.example': 'Änderung wiederholen',
   'setting.exampleHints.name': 'Wiederholung einer Änderung anbieten',
   'setting.exampleHints.desc': 'Nachdem du eine Zeile korrigiert hast, zeigt ein kleiner Hinweis, ob andere Zeilen der Notiz dieselbe Korrektur zu brauchen scheinen. Nichts ändert sich, bis du es dir ansiehst und auf Anwenden klickst. Ist dies aus, funktioniert der Befehl „Meine letzte Änderung auf ähnliche Zeilen anwenden“ weiterhin.',
+
+  // Repeat a rename
+  'command.repeatRename': 'Meine letzte Umbenennung bei ähnlichen Notizen wiederholen',
+  'command.undoRepeatRename': 'Letzte Gruppen-Umbenennung rückgängig machen',
+  'rename.offer': '{count} weitere Notizen genauso umbenennen?',
+  'rename.offerOne': '1 weitere Notiz genauso umbenennen?',
+  'rename.show': 'Anzeigen',
+  'rename.title': 'Die anderen genauso umbenennen',
+  'rename.youDid': 'Du hast umbenannt',
+  'rename.scope': 'Suchen in',
+  'rename.thisFolder': 'Diesem Ordner',
+  'rename.wholeVault': 'Dem ganzen Vault',
+  'rename.reading': 'Deutung {number} von {count}',
+  'rename.otherReading': 'Nicht so: andere Deutung',
+  'rename.none': 'Hier gibt es keine weitere Notiz, deren Name sich genauso ändert.',
+  'rename.apply': '{count} umbenennen',
+  'rename.linksUpdated': 'Links zu diesen Notizen werden angepasst.',
+  'rename.linksAsk': 'Obsidian fragt für jede Notiz einmal nach den Links. Um das zu vermeiden, zuerst unter Einstellungen → Dateien und Links das automatische Aktualisieren interner Links einschalten.',
+  'notice.renameNothing': 'Noch nichts zu wiederholen. Benenne eine Notiz von Hand um und führe den Befehl dann aus: Er sucht andere Notizen, deren Name sich genauso ändern sollte.',
+  'notice.renaming': 'Notizen werden umbenannt: {number} von {count}…',
+  'notice.renamedMany': 'Umbenannt: {count}.',
+  'notice.renameLeft': 'Unverändert: {count}.',
+  'notice.renameUndone': 'Alte Namen wiederhergestellt: {count}.',
+  'rename.undo': 'Rückgängig',
+  'setting.renameHints.name': 'Wiederholung einer Umbenennung anbieten',
+  'setting.renameHints.desc': 'Nach dem Umbenennen einer Notiz erscheint ein Hinweis, wenn andere Notizen im selben Ordner dieselbe Änderung zu brauchen scheinen. Du siehst alle neuen Namen, bevor etwas umbenannt wird. Ist dies aus, funktioniert der Befehl „{command}“ weiterhin.',
 };
 
 export default de;
